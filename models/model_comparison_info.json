@@ -1,0 +1,11 @@
+{
+    "dataset": "India Agriculture Crop Production Kaggle",
+    "training_period": "1997-2015",
+    "testing_period": "2016-2019",
+    "training_records_used": 20000,
+    "testing_records_used": 10000,
+    "sample_based": true,
+    "random_state": 42,
+    "target_transform": "log1p",
+    "warning": "Pooled metrics combine different crop yield units. Use crop-wise results for crop-specific interpretation. These results use sampled records."
+}

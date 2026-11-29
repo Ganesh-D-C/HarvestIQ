@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+
+# Large image datasets
+/data/disease_images/
+/data/disease_images_clean/

@@ -1,0 +1,748 @@
+
+let importanceChart = null;
+let explanationChart = null;
+let modelComparisonChart = null;
+let cropComparisonChart = null;
+
+// API endpoints
+const API = {
+    options: "/api/options",
+    districts: "/api/districts",
+    statistics: "/api/statistics",
+    importance: "/api/importance",
+    predict: "/api/predict",
+    modelComparison: "/api/model-comparison",
+    cropComparison: "/api/crop-comparison"
+};
+
+
+// Helper: populate dropdowns
+function populateSelect(id, items, placeholder, valueKey = null, labelKey = null) {
+    const select = document.getElementById(id);
+
+    select.replaceChildren();
+
+    const defaultOption = document.createElement("option");
+    defaultOption.value = "";
+    defaultOption.textContent = placeholder;
+    select.appendChild(defaultOption);
+
+    items.forEach(item => {
+        const option = document.createElement("option");
+
+        if (typeof item === "object") {
+            option.value = item[valueKey];
+            option.textContent = item[labelKey];
+        } else {
+            option.value = item;
+            option.textContent = item;
+        }
+
+        select.appendChild(option);
+    });
+}
+
+
+// Load states, crops, seasons and years
+async function loadOptions() {
+    try {
+        const response = await fetch(API.options);
+
+        if (!response.ok) {
+            throw new Error("Unable to load agricultural options.");
+        }
+
+        const data = await response.json();
+
+        populateSelect(
+            "state",
+            data.states,
+            "Select state"
+        );
+
+        populateSelect(
+            "crop",
+            data.crops,
+            "Select crop"
+        );
+
+        populateSelect(
+            "season",
+            data.seasons,
+            "Select season"
+        );
+
+        // Historical years supplied by the dataset
+        const years = [...data.years];
+
+        // Future years are experimental estimates, not actual records
+        for (let year = 2021; year <= 2026; year++) {
+            years.push({
+                value: year,
+                label: `${year}-${String(year + 1).slice(-2)} (Experimental)`
+            });
+        }
+
+        years.sort((a, b) => Number(a.value) - Number(b.value));
+
+        populateSelect(
+            "year",
+            years,
+            "Select agricultural year",
+            "value",
+            "label"
+        );
+
+    } catch (error) {
+        document.getElementById("errorMessage").textContent =
+            error.message;
+    }
+}
+
+
+// Load districts based on selected state
+async function loadDistricts(state) {
+    const districtSelect = document.getElementById("district");
+
+    districtSelect.disabled = true;
+
+    populateSelect(
+        "district",
+        [],
+        state ? "Loading districts..." : "Select state first"
+    );
+
+    if (!state) return;
+
+    try {
+        const response = await fetch(
+            `${API.districts}?state=${encodeURIComponent(state)}`
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to load districts.");
+        }
+
+        const data = await response.json();
+
+        populateSelect(
+            "district",
+            data.districts,
+            "Select district"
+        );
+
+        districtSelect.disabled = data.districts.length === 0;
+
+    } catch (error) {
+        populateSelect("district", [], "Unable to load districts");
+
+        document.getElementById("errorMessage").textContent =
+            error.message;
+    }
+}
+
+
+// Load dataset statistics
+async function loadStatistics() {
+    try {
+        const response = await fetch(API.statistics);
+
+        if (!response.ok) {
+            throw new Error("Unable to load dataset statistics.");
+        }
+
+        const data = await response.json();
+
+        document.getElementById("statRecords").textContent =
+            Number(data.records).toLocaleString("en-IN");
+
+        document.getElementById("statStates").textContent =
+            data.states;
+
+        document.getElementById("statCrops").textContent =
+            data.crops;
+
+    } catch (error) {
+        console.error("Statistics error:", error);
+    }
+}
+
+
+// Load XGBoost feature importance
+async function loadImportance() {
+    try {
+        const response = await fetch(API.importance);
+
+        if (!response.ok) {
+            throw new Error("Unable to load feature importance.");
+        }
+
+        const data = await response.json();
+
+        const canvas = document.getElementById("importanceChart");
+
+        if (importanceChart) {
+            importanceChart.destroy();
+        }
+
+        importanceChart = new Chart(canvas, {
+            type: "bar",
+
+            data: {
+                labels: data.map(item => item.feature),
+
+                datasets: [{
+                    label: "Feature Importance",
+                    data: data.map(item => item.importance),
+                    backgroundColor: "#388653",
+                    borderRadius: 6
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: "y",
+
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+
+                scales: {
+                    x: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+    } catch (error) {
+        console.error("Feature importance error:", error);
+    }
+}
+
+
+// Update predicted yield KPI
+function updateStatistics(result) {
+    document.getElementById("statYield").textContent =
+        Number(result.prediction).toLocaleString("en-IN");
+
+    document.getElementById("statYieldUnit").textContent =
+        result.unit;
+}
+
+
+// Display SHAP explanation
+function showExplanation(data, baseline) {
+    const canvas = document.getElementById("explanationChart");
+
+    if (explanationChart) {
+        explanationChart.destroy();
+    }
+
+    if (!Array.isArray(data) || data.length === 0) {
+        document.getElementById("explanationText").textContent =
+            "Explanation is not available.";
+
+        return;
+    }
+
+    explanationChart = new Chart(canvas, {
+        type: "bar",
+
+        data: {
+            labels: data.map(item => item.feature),
+
+            datasets: [{
+                label: "Relative model contribution",
+
+                data: data.map(item => item.impact),
+
+                backgroundColor: data.map(item =>
+                    item.impact >= 0 ? "#388653" : "#dc6868"
+                ),
+
+                borderRadius: 5
+            }]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: "y",
+
+            plugins: {
+                legend: {
+                    display: true
+                }
+            },
+
+            scales: {
+                x: {
+                    beginAtZero: false,
+                    title: {
+                        display: true,
+                        text: "Contribution in model log-yield scale"
+                    }
+                }
+            }
+        }
+    });
+
+    const explanationText =
+        document.getElementById("explanationText");
+
+    explanationText.replaceChildren();
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Individual feature contributions";
+    explanationText.appendChild(heading);
+
+    if (baseline !== undefined) {
+        const baselineText = document.createElement("p");
+
+        baselineText.textContent =
+            "Model baseline yield: " + baseline;
+
+        explanationText.appendChild(baselineText);
+    }
+
+    data.forEach(item => {
+        const paragraph = document.createElement("p");
+
+        const direction = item.impact >= 0
+            ? "Positive contribution"
+            : "Negative contribution";
+
+        paragraph.textContent =
+            item.feature + ": " +
+            Number(item.impact).toFixed(6) +
+            " (" + direction + ")";
+
+        explanationText.appendChild(paragraph);
+    });
+
+    const note = document.createElement("small");
+
+    note.textContent =
+        "SHAP contributions are relative model contributions in log-yield scale, not direct changes in tonnes per hectare.";
+
+    explanationText.appendChild(note);
+}
+
+
+// MODEL COMPARISON
+
+async function loadModelComparison() {
+    const note = document.getElementById("comparisonNote");
+
+    try {
+        const response = await fetch(API.modelComparison);
+
+        if (!response.ok) {
+            throw new Error("Unable to load model comparison.");
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data) || data.length === 0) {
+            throw new Error("No model comparison data available.");
+        }
+
+        const canvas = document.getElementById("modelComparisonChart");
+
+        if (modelComparisonChart) {
+            modelComparisonChart.destroy();
+        }
+
+        modelComparisonChart = new Chart(canvas, {
+            type: "bar",
+            data: {
+                labels: data.map(item => item.Model),
+                datasets: [
+                    {
+                        label: "MAE",
+                        data: data.map(item => Number(item.MAE)),
+                        backgroundColor: "#19c37d",
+                        borderRadius: 6
+                    },
+                    {
+                        label: "RMSE",
+                        data: data.map(item => Number(item.RMSE)),
+                        backgroundColor: "#4b9bff",
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: "#c5dacc"
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: "#9bb7a5" },
+                        grid: { color: "rgba(255,255,255,.05)" }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { color: "#9bb7a5" },
+                        grid: { color: "rgba(255,255,255,.08)" }
+                    }
+                }
+            }
+        });
+
+        renderMetricTable(
+            "modelComparisonChart",
+            ["Model", "MAE", "RMSE", "R2"],
+            data
+        );
+
+        note.textContent =
+            "Lower MAE and RMSE indicate smaller prediction errors. " +
+            "These are sample-based benchmark results; pooled metrics " +
+            "combine crops with different yield units.";
+
+    } catch (error) {
+        note.textContent = error.message;
+        console.error("Model comparison error:", error);
+    }
+}
+
+
+// CROP ANALYTICS
+
+async function loadCropComparison(crop = "") {
+    const note = document.getElementById("cropComparisonNote");
+
+    try {
+        const response = await fetch(API.cropComparison);
+
+        if (!response.ok) {
+            throw new Error("Unable to load crop analytics.");
+        }
+
+        const allData = await response.json();
+
+        if (!Array.isArray(allData) || allData.length === 0) {
+            throw new Error("No crop comparison data available.");
+        }
+
+        // Populate crop dropdown
+        const selector = document.getElementById("cropAnalyticsSelect");
+
+        if (selector.options.length <= 1) {
+            const crops = [...new Set(
+                allData.map(item => item.Crop)
+            )].sort();
+
+            populateSelect(
+                "cropAnalyticsSelect",
+                crops,
+                "Select crop"
+            );
+        }
+
+        if (!crop) {
+            note.textContent = "Select a crop to view its model comparison.";
+            return;
+        }
+
+        const data = allData.filter(
+            item => item.Crop === crop
+        );
+
+        if (data.length === 0) {
+            note.textContent = "No comparison results found for this crop.";
+            return;
+        }
+
+        const canvas = document.getElementById("cropComparisonChart");
+
+        if (cropComparisonChart) {
+            cropComparisonChart.destroy();
+        }
+
+        cropComparisonChart = new Chart(canvas, {
+            type: "bar",
+            data: {
+                labels: data.map(item => item.Model),
+                datasets: [{
+                    label: "Mean Absolute Error (MAE)",
+                    data: data.map(item => Number(item.MAE)),
+                    backgroundColor: [
+                        "#19c37d",
+                        "#4b9bff",
+                        "#ffa546",
+                        "#ad7dff",
+                        "#dc6868"
+                    ],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: "#c5dacc"
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: "#9bb7a5" },
+                        grid: { color: "rgba(255,255,255,.05)" }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { color: "#9bb7a5" },
+                        grid: { color: "rgba(255,255,255,.08)" }
+                    }
+                }
+            }
+        });
+
+        renderMetricTable(
+            "cropComparisonChart",
+            ["Model", "Records", "MAE", "RMSE", "R2"],
+            data
+        );
+
+        note.textContent =
+            "Crop: " + crop +
+            ". Lower MAE and RMSE indicate smaller prediction errors. " +
+            "Negative R² indicates performance below the test-set mean baseline.";
+
+    } catch (error) {
+        note.textContent = error.message;
+        console.error("Crop analytics error:", error);
+    }
+}
+
+
+// REUSABLE METRIC TABLE
+
+function renderMetricTable(canvasId, columns, data) {
+    const canvas = document.getElementById(canvasId);
+
+    let table = canvas.parentElement.querySelector(
+        ".metric-table"
+    );
+
+    if (!table) {
+        table = document.createElement("div");
+        table.className = "metric-table";
+        canvas.insertAdjacentElement("afterend", table);
+    }
+
+    const wrapper = document.createElement("div");
+    wrapper.style.overflowX = "auto";
+    wrapper.style.marginTop = "20px";
+
+    const htmlTable = document.createElement("table");
+    htmlTable.style.width = "100%";
+    htmlTable.style.borderCollapse = "collapse";
+    htmlTable.style.fontSize = "11px";
+
+    const header = document.createElement("tr");
+
+    columns.forEach(column => {
+        const th = document.createElement("th");
+        th.textContent = column;
+        th.style.padding = "12px";
+        th.style.textAlign = "left";
+        th.style.color = "#79efb6";
+        th.style.borderBottom = "1px solid rgba(255,255,255,.15)";
+        header.appendChild(th);
+    });
+
+    htmlTable.appendChild(header);
+
+    data.forEach(item => {
+        const tr = document.createElement("tr");
+
+        columns.forEach(column => {
+            const td = document.createElement("td");
+            const value = item[column];
+
+            td.textContent =
+                typeof value === "number"
+                    ? Number(value).toFixed(3)
+                    : value ?? "--";
+
+            td.style.padding = "11px";
+            td.style.color = "#c5dacc";
+            td.style.borderBottom = "1px solid rgba(255,255,255,.07)";
+
+            tr.appendChild(td);
+        });
+
+        htmlTable.appendChild(tr);
+    });
+
+    wrapper.appendChild(htmlTable);
+    table.replaceChildren(wrapper);
+}
+
+
+// CROP SELECTION EVENT
+
+document.getElementById("cropAnalyticsSelect").addEventListener(
+    "change",
+    function () {
+        loadCropComparison(this.value);
+    }
+);
+
+// Handle state selection
+document.getElementById("state").addEventListener(
+    "change",
+    function () {
+        document.getElementById("errorMessage").textContent = "";
+        loadDistricts(this.value);
+    }
+);
+
+
+// Handle prediction form
+document.getElementById("predictionForm").addEventListener(
+    "submit",
+    async function (event) {
+
+        event.preventDefault();
+
+        const button = document.getElementById("predictButton");
+        const error = document.getElementById("errorMessage");
+
+        const input = {
+            State: document.getElementById("state").value,
+            District: document.getElementById("district").value,
+            Crop: document.getElementById("crop").value,
+            Year: Number(document.getElementById("year").value),
+            Season: document.getElementById("season").value,
+            Area: Number(document.getElementById("area").value)
+        };
+
+        error.textContent = "";
+
+        if (
+            !input.State ||
+            !input.District ||
+            !input.Crop ||
+            !input.Year ||
+            !input.Season ||
+            !Number.isFinite(input.Area) ||
+            input.Area <= 0
+        ) {
+            error.textContent =
+                "Please complete all fields with valid values.";
+
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Generating Prediction...";
+
+        try {
+            const response = await fetch(API.predict, {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(input)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.error || "Prediction failed."
+                );
+            }
+
+            // Display predicted yield
+            document.getElementById("yieldResult").textContent =
+                Number(result.prediction).toLocaleString("en-IN");
+
+            document.getElementById("yieldUnit").textContent =
+                result.unit;
+
+            // Display recommendation
+            document.getElementById("recommendation").textContent =
+                result.recommendation;
+
+            // Display model warning
+            document.getElementById("predictionWarning").textContent =
+                result.warning;
+
+            // Display model algorithm
+            document.getElementById("modelNote").textContent =
+                "✦ Generated using " + result.algorithm;
+
+            // Update KPI
+            updateStatistics(result);
+
+            // Display SHAP explanation
+            showExplanation(
+                result.explanations,
+                result.baseline
+            );
+
+        } catch (err) {
+            error.textContent = err.message;
+
+        } finally {
+            button.disabled = false;
+            button.textContent = "✦ Generate AI Prediction";
+        }
+    }
+);
+
+
+// Mobile sidebar functionality
+const menuToggle = document.getElementById("menuToggle");
+const sidebar = document.querySelector(".sidebar");
+const overlay = document.getElementById("sidebarOverlay");
+
+menuToggle.addEventListener("click", function () {
+    sidebar.classList.toggle("open");
+    overlay.classList.toggle("show");
+});
+
+overlay.addEventListener("click", function () {
+    sidebar.classList.remove("open");
+    overlay.classList.remove("show");
+});
+
+document.querySelectorAll(".nav-item").forEach(link => {
+    link.addEventListener("click", function () {
+        sidebar.classList.remove("open");
+        overlay.classList.remove("show");
+    });
+});
+
+
+// Initialize HarvestIQ dashboard
+async function initializeDashboard() {
+    await Promise.all([
+        loadOptions(),
+        loadStatistics(),
+        loadImportance(),
+        loadModelComparison(),
+        loadCropComparison()
+    ]);
+}
+
+initializeDashboard();

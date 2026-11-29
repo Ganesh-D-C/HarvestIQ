@@ -1,0 +1,13 @@
+{
+    "algorithm": "XGBoost Regressor",
+    "dataset": "India Agriculture Crop Production Kaggle",
+    "training_years": "1997-2015",
+    "testing_years": "2016-2019",
+    "training_records": 272064,
+    "testing_records": 72991,
+    "number_of_crops": 56,
+    "mae": 23.68588985796025,
+    "rmse": 397.32292690093607,
+    "r2": 0.828415471658045,
+    "warning": "Pooled metrics combine different crop production units. Review crop-wise metrics."
+}

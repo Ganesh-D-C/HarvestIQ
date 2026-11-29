@@ -1,0 +1,9 @@
+{
+    "algorithm": "XGBoost Regressor",
+    "training_records": 141167,
+    "testing_records": 20433,
+    "number_of_crops": 49,
+    "mae": 17.22607945793515,
+    "rmse": 396.93200546259294,
+    "r2": 0.0007579614897349485
+}

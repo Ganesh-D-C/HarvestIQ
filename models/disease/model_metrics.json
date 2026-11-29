@@ -1,0 +1,8 @@
+{
+    "test_accuracy": 0.48412698412698413,
+    "test_loss": 1.6265761852264404,
+    "number_of_classes": 27,
+    "training_images": 2134,
+    "validation_images": 534,
+    "testing_images": 252
+}
