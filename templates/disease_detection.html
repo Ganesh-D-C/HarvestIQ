@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -22,7 +21,7 @@
             </div>
         </div>
 
-        <p class="menu-title">WORKSPACE</p>
+        <p class="menu-title">MAIN MENU</p>
 
         <nav>
             <a href="/#overview" class="nav-item">
@@ -35,6 +34,11 @@
                 Yield Prediction
             </a>
 
+            <a href="/#data-analytics" class="nav-item">
+                <span>📊</span>
+                Data Analytics
+            </a>
+
             <a href="/#model-comparison" class="nav-item">
                 <span>▤</span>
                 Model Performance
@@ -43,6 +47,11 @@
             <a href="/#analytics" class="nav-item">
                 <span>🧠</span>
                 Explainable AI
+            </a>
+
+            <a href="/actual-vs-predicted" class="nav-item">
+                <span>🎯</span>
+                Actual vs Predicted
             </a>
 
             <a href="/disease-detection" class="nav-item active">
@@ -65,7 +74,7 @@
 
     <main class="main">
 
-        <button class="mobile-menu" id="menuToggle" type="button">☰</button>
+        <button class="mobile-menu" id="menuToggle" type="button" aria-label="Toggle navigation">☰</button>
 
         <header class="topbar">
             <div>
@@ -77,7 +86,7 @@
                 <span>🤖</span>
                 <div>
                     <b>Agriculture AI</b>
-                    <small>Machine Learning System</small>
+                    <small>MobileNetV2 Vision</small>
                 </div>
             </div>
         </header>
@@ -86,7 +95,7 @@
             <div>
                 <span class="tag">✦ AI-POWERED PLANT HEALTH</span>
                 <h2>Detect Early.<br>Protect Your Crops.</h2>
-                <p>Upload a plant leaf image to identify its likely category and receive crop management suggestions.</p>
+                <p>Upload or drag-and-drop a plant leaf image to classify its condition and inspect symptoms, prevention, and treatment guidance.</p>
             </div>
             <div class="disease-welcome-art">🌿</div>
         </section>
@@ -96,23 +105,23 @@
                 <div>
                     <span class="tag">IMAGE ANALYSIS</span>
                     <h2>Upload Plant Image</h2>
-                    <p>Choose a clear image of the affected plant leaf.</p>
+                    <p>Choose a clear JPG or PNG image of the affected plant leaf (max 10 MB).</p>
                 </div>
                 <span class="heading-icon">📷</span>
             </div>
 
             <div class="disease-card">
-                <label for="leafImage" class="upload-area">
+                <label for="leafImage" class="upload-area" id="uploadDropzone">
                     <div class="upload-icon">🌱</div>
-                    <h3>Upload or Capture Leaf Image</h3>
-                    <p>Supported formats: JPG and PNG</p>
+                    <h3>Upload, Drag &amp; Drop, or Capture Leaf Image</h3>
+                    <p>Supported formats: JPG, JPEG, and PNG</p>
                     <span class="upload-button">Choose Image</span>
                 </label>
 
                 <input
                     id="leafImage"
                     type="file"
-                    accept="image/jpeg,image/png"
+                    accept="image/jpeg,image/png,.jpg,.jpeg,.png"
                     capture="environment"
                     hidden
                 >
@@ -137,7 +146,7 @@
                 <div>
                     <span class="tag">AI ANALYSIS REPORT</span>
                     <h2>Detection Results</h2>
-                    <p>Plant identification and estimated visual condition.</p>
+                    <p>Plant identification, confidence breakdown, and agricultural recommendations.</p>
                 </div>
                 <span class="heading-icon">📊</span>
             </div>
@@ -151,7 +160,7 @@
 
                 <div class="result-card">
                     <span class="result-icon">🔬</span>
-                    <p>Disease / Category</p>
+                    <p>Predicted Disease / Category</p>
                     <h3 id="predictionName">--</h3>
                 </div>
 
@@ -173,14 +182,14 @@
                 not a verified disease-severity measurement.
             </p>
 
-            <div class="result-card detail-card">
-                <h3>⚠️ Prediction Notice</h3>
+            <div class="result-card detail-card warning-card">
+                <h3>⚠️ Agricultural Expert Warning</h3>
                 <p id="predictionWarning"></p>
             </div>
 
             <div class="result-card detail-card">
-                <h3>📊 Top AI Predictions</h3>
-                <ul id="topPredictions"></ul>
+                <h3>📊 Top Three AI Predictions</h3>
+                <ul id="topPredictions" class="top-predictions-list"></ul>
             </div>
 
             <div class="details-grid">
@@ -193,18 +202,28 @@
                     <h3>🧬 Possible Causes</h3>
                     <p id="causes"></p>
                 </div>
+
+                <div class="result-card detail-card">
+                    <h3>🛡️ Prevention</h3>
+                    <p id="prevention"></p>
+                </div>
+
+                <div class="result-card detail-card">
+                    <h3>💊 Treatment Recommendations</h3>
+                    <p id="treatment"></p>
+                </div>
             </div>
 
             <div class="result-card management-card">
-                <h3>🌿 Crop Improvement & Management Suggestions</h3>
+                <h3>🌿 Crop Improvement &amp; Management Summary</h3>
                 <p id="management"></p>
             </div>
         </section>
 
         <section class="model-disclaimer">
-            <strong>Important:</strong> This experimental model recognizes 27 trained categories
-            and has approximately 50.81% test accuracy. AI confidence is not a guarantee.
-            Confirm the result with an agricultural expert before applying treatments.
+            <strong>Important:</strong> This MobileNetV2 model recognizes 27 trained PlantDoc leaf categories
+            with approximately 50.81% test accuracy. AI confidence is not a diagnostic guarantee.
+            Confirm results with a local agricultural expert before applying chemical or biological treatments.
         </section>
 
         <footer>

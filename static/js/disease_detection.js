@@ -1,5 +1,5 @@
-
 const imageInput = document.getElementById("leafImage");
+const dropzone = document.getElementById("uploadDropzone");
 const preview = document.getElementById("imagePreview");
 const previewContainer = document.getElementById("previewContainer");
 const analyzeButton = document.getElementById("analyzeButton");
@@ -11,18 +11,45 @@ let previewUrl = null;
 
 function showStatus(message, type = "normal") {
     statusMessage.textContent = message;
-    statusMessage.style.color =
-        type === "error" ? "#ff9999" : "#79efb6";
+    statusMessage.style.color = type === "error" ? "#ff9999" : "#79efb6";
 }
 
-imageInput.addEventListener("change", function () {
-    const file = this.files[0];
+async function fetchJson(url, options = {}) {
+    const response = await fetch(url, options);
+    const contentType = response.headers.get("content-type") || "";
 
+    if (!contentType.includes("application/json")) {
+        throw new Error(
+            response.ok
+                ? "Server returned an unexpected non-JSON response."
+                : `Server error (HTTP ${response.status}). Please try again.`
+        );
+    }
+
+    const data = await response.json();
+
+    if (!response.ok || data.success === false) {
+        throw new Error(data.error || `Prediction failed (HTTP ${response.status}).`);
+    }
+
+    return data;
+}
+
+function handleSelectedFile(file) {
     if (!file) return;
 
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-        showStatus("Please select a JPG or PNG image.", "error");
-        this.value = "";
+    const validTypes = ["image/jpeg", "image/png"];
+    const validExt = /\.(jpe?g|png)$/i.test(file.name || "");
+
+    if (!validTypes.includes(file.type) && !validExt) {
+        showStatus("Unsupported format. Please select a JPG, JPEG, or PNG image.", "error");
+        imageInput.value = "";
+        return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        showStatus("Image exceeds 10 MB limit. Please choose a smaller image.", "error");
+        imageInput.value = "";
         return;
     }
 
@@ -43,8 +70,37 @@ imageInput.addEventListener("change", function () {
     analyzeButton.disabled = false;
     resultSection.hidden = true;
 
-    showStatus("Image selected successfully.");
+    showStatus(`Selected: ${file.name}`);
+}
+
+imageInput.addEventListener("change", function () {
+    handleSelectedFile(this.files[0]);
 });
+
+if (dropzone) {
+    ["dragenter", "dragover"].forEach(eventName => {
+        dropzone.addEventListener(eventName, event => {
+            event.preventDefault();
+            event.stopPropagation();
+            dropzone.classList.add("drag-over");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(eventName => {
+        dropzone.addEventListener(eventName, event => {
+            event.preventDefault();
+            event.stopPropagation();
+            dropzone.classList.remove("drag-over");
+        });
+    });
+
+    dropzone.addEventListener("drop", event => {
+        const droppedFile = event.dataTransfer && event.dataTransfer.files[0];
+        if (droppedFile) {
+            handleSelectedFile(droppedFile);
+        }
+    });
+}
 
 document.getElementById("removeImage").addEventListener("click", function () {
     imageInput.value = "";
@@ -73,10 +129,7 @@ function estimateAffectedArea(image) {
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
 
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-    const pixels = ctx.getImageData(
-        0, 0, canvas.width, canvas.height
-    ).data;
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
 
     let leafPixels = 0;
     let discoloredPixels = 0;
@@ -91,7 +144,6 @@ function estimateAffectedArea(image) {
         const delta = max - min;
 
         let hue = 0;
-
         if (delta !== 0) {
             if (max === r) {
                 hue = 60 * (((g - b) / delta) % 6);
@@ -101,16 +153,12 @@ function estimateAffectedArea(image) {
                 hue = 60 * ((r - g) / delta + 4);
             }
         }
-
         if (hue < 0) hue += 360;
 
-        const saturation = max === 0 ? 0 : delta / max * 100;
+        const saturation = max === 0 ? 0 : (delta / max) * 100;
 
-        // Approximate green/yellow leaf-coloured pixels.
         if (hue >= 20 && hue <= 100 && saturation > 25 && max > 35) {
             leafPixels++;
-
-            // Approximate brown or yellow visual discoloration.
             if (
                 (hue >= 20 && hue <= 38 && saturation > 45) ||
                 (hue <= 30 && saturation > 40 && max < 180)
@@ -121,12 +169,12 @@ function estimateAffectedArea(image) {
     }
 
     if (leafPixels < 100) return null;
-
-    return (discoloredPixels / leafPixels * 100).toFixed(1);
+    return ((discoloredPixels / leafPixels) * 100).toFixed(1);
 }
 
 function displayText(id, value) {
-    document.getElementById(id).textContent = value || "Information unavailable.";
+    const el = document.getElementById(id);
+    if (el) el.textContent = value || "Information unavailable.";
 }
 
 analyzeButton.addEventListener("click", async function () {
@@ -136,22 +184,16 @@ analyzeButton.addEventListener("click", async function () {
     formData.append("image", selectedImage);
 
     analyzeButton.disabled = true;
-    analyzeButton.textContent = "Analyzing...";
+    analyzeButton.textContent = "⏳ Analyzing Image...";
     resultSection.hidden = true;
 
     showStatus("AI is analyzing your plant image. Please wait...");
 
     try {
-        const response = await fetch("/api/disease-predict", {
+        const data = await fetchJson("/api/disease-predict", {
             method: "POST",
             body: formData
         });
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-            throw new Error(data.error || "Prediction failed.");
-        }
 
         const guide = data.disease_info || {};
 
@@ -160,24 +202,19 @@ analyzeButton.addEventListener("click", async function () {
             "predictionName",
             (guide.disease || data.prediction || "Unknown").replaceAll("_", " ")
         );
-
-        displayText(
-            "confidenceValue",
-            Number(data.confidence).toFixed(1) + "%"
-        );
+        displayText("confidenceValue", Number(data.confidence).toFixed(1) + "%");
 
         const affected = estimateAffectedArea(preview);
-
-        displayText(
-            "affectedPercent",
-            affected === null ? "Unavailable" : affected + "%"
-        );
+        displayText("affectedPercent", affected === null ? "Unavailable" : affected + "%");
 
         displayText("symptoms", guide.symptoms);
         displayText("causes", guide.causes);
+        displayText("prevention", guide.prevention || guide.management);
+        displayText("treatment", guide.treatment || guide.management);
         displayText("management", guide.management);
 
-        const warning = data.warning ||
+        const warning =
+            data.warning ||
             "Experimental prediction. Please verify with an agricultural expert.";
 
         displayText(
@@ -192,19 +229,36 @@ analyzeButton.addEventListener("click", async function () {
 
         (data.top_predictions || []).forEach(item => {
             const li = document.createElement("li");
+            li.className = "prediction-bar-row";
 
-            li.textContent =
-                (item.disease || "Unknown").replaceAll("_", " ") +
-                " — " +
-                Number(item.confidence).toFixed(1) +
-                "%";
+            const labelRow = document.createElement("div");
+            labelRow.className = "prediction-bar-label";
 
+            const nameSpan = document.createElement("span");
+            nameSpan.textContent = (item.disease || "Unknown").replaceAll("_", " ");
+
+            const pctSpan = document.createElement("strong");
+            const pct = Math.max(0, Math.min(100, Number(item.confidence) || 0));
+            pctSpan.textContent = pct.toFixed(1) + "%";
+
+            labelRow.appendChild(nameSpan);
+            labelRow.appendChild(pctSpan);
+
+            const track = document.createElement("div");
+            track.className = "prediction-bar-track";
+
+            const fill = document.createElement("div");
+            fill.className = "prediction-bar-fill";
+            fill.style.width = `${pct}%`;
+
+            track.appendChild(fill);
+            li.appendChild(labelRow);
+            li.appendChild(track);
             topList.appendChild(li);
         });
 
         resultSection.hidden = false;
         showStatus("Analysis completed successfully.");
-
     } catch (error) {
         showStatus(error.message || "Something went wrong.", "error");
     } finally {

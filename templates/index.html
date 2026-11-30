@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -43,6 +42,11 @@
                 Yield Prediction
             </a>
 
+            <a href="#data-analytics" class="nav-item">
+                <span>📊</span>
+                Data Analytics
+            </a>
+
             <a href="#model-comparison" class="nav-item">
                 <span>▤</span>
                 Model Performance
@@ -51,6 +55,11 @@
             <a href="#analytics" class="nav-item">
                 <span>🧠</span>
                 Explainable AI
+            </a>
+
+            <a href="/actual-vs-predicted" class="nav-item">
+                <span>🎯</span>
+                Actual vs Predicted
             </a>
 
             <a href="/disease-detection" class="nav-item">
@@ -82,7 +91,7 @@
     <!-- MAIN CONTENT -->
     <main class="main">
 
-        <button class="mobile-menu" id="menuToggle">☰</button>
+        <button class="mobile-menu" id="menuToggle" type="button" aria-label="Toggle navigation">☰</button>
 
         <!-- TOP BAR -->
         <header class="topbar">
@@ -97,7 +106,7 @@
 
                 <div>
                     <b>Agriculture AI</b>
-                    <small>Machine Learning System</small>
+                    <small>XGBoost + MobileNetV2</small>
                 </div>
             </div>
 
@@ -113,14 +122,19 @@
                 <h2>Predict Better.<br>Grow Smarter.</h2>
 
                 <p>
-                    Harness machine learning to estimate crop yield,
-                    analyze agricultural trends and support data-driven
-                    farming decisions.
+                    Harness machine learning, deep learning, and explainable AI
+                    to estimate crop yield, analyze regional trends, and detect
+                    plant leaf diseases.
                 </p>
 
-                <a href="#prediction" class="welcome-btn">
-                    Explore AI Prediction →
-                </a>
+                <div class="welcome-actions">
+                    <a href="#prediction" class="welcome-btn">
+                        Explore AI Prediction →
+                    </a>
+                    <a href="/disease-detection" class="welcome-btn secondary-btn">
+                        🌿 Scan Leaf Disease
+                    </a>
+                </div>
 
             </div>
 
@@ -129,7 +143,7 @@
         </section>
 
         <!-- STATISTICS -->
-        <section class="stats">
+        <section class="stats stats-six">
 
             <div class="stat-card">
                 <div class="stat-icon green">🌱</div>
@@ -140,25 +154,53 @@
 
             <div class="stat-card">
                 <div class="stat-icon blue">📊</div>
-                <p>Dataset Records</p>
+                <p>Total Records</p>
                 <h2 id="statRecords">--</h2>
-                <small>Agricultural observations</small>
+                <small id="statYearRange">Agricultural observations</small>
             </div>
 
             <div class="stat-card">
                 <div class="stat-icon orange">📍</div>
-                <p>States / Regions</p>
+                <p>States &amp; Districts</p>
                 <h2 id="statStates">--</h2>
-                <small>Geographical coverage</small>
+                <small id="statDistricts">Geographical coverage</small>
             </div>
 
             <div class="stat-card">
                 <div class="stat-icon purple">🌾</div>
-                <p>Crop Categories</p>
+                <p>Total Crops</p>
                 <h2 id="statCrops">--</h2>
                 <small>Available crop types</small>
             </div>
 
+            <div class="stat-card">
+                <div class="stat-icon green">⚖️</div>
+                <p>Recorded Production</p>
+                <h2 id="statProduction">--</h2>
+                <small>Tonnes-measured crops</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon blue">📈</div>
+                <p>Average Yield</p>
+                <h2 id="statAvgYield">--</h2>
+                <small>Tonnes / hectare mean</small>
+            </div>
+
+        </section>
+
+        <!-- AGRICULTURAL INSIGHTS -->
+        <section class="insights-panel card" aria-label="Agricultural Insights">
+            <div class="insights-header">
+                <div>
+                    <span class="tag">DATA-DRIVEN INSIGHTS</span>
+                    <h3>Agricultural Dataset Highlights</h3>
+                </div>
+                <span class="insights-badge">1997 – 2020</span>
+            </div>
+            <ul id="insightsList" class="insights-list">
+                <li>Loading dataset insights...</li>
+            </ul>
         </section>
 
         <!-- AI CROP YIELD PREDICTION -->
@@ -170,7 +212,7 @@
                     <span class="tag">MACHINE LEARNING</span>
                     <h2>AI Crop Yield Prediction</h2>
                     <p>
-                        Enter agricultural information to estimate crop yield.
+                        Enter regional, seasonal, and cultivation area inputs to estimate crop yield and total production.
                     </p>
                 </div>
 
@@ -229,7 +271,7 @@
                                     id="area"
                                     min="0.01"
                                     step="any"
-                                    placeholder="Enter cultivated area"
+                                    placeholder="e.g. 100"
                                     required
                                 >
                             </div>
@@ -265,6 +307,14 @@
                         Your result will appear here
                     </div>
 
+                    <div class="production-estimate" id="estimatedProduction">
+                        Estimated total production: --
+                    </div>
+
+                    <div class="prediction-chart-wrap" id="predictionChartWrap" hidden>
+                        <canvas id="predictionComparisonChart"></canvas>
+                    </div>
+
                     <div class="result-divider"></div>
 
                     <h3>AI Recommendation</h3>
@@ -277,12 +327,95 @@
                     <p id="predictionWarning"></p>
 
                     <div class="result-note" id="modelNote">
-                        Powered by machine learning
+                        Powered by XGBoost Regressor
                     </div>
 
                 </div>
 
             </div>
+
+        </section>
+
+        <!-- AGRICULTURAL DATA ANALYTICS -->
+        <section id="data-analytics">
+
+            <div class="section-heading">
+
+                <div>
+                    <span class="tag">AGRICULTURAL DATA ANALYTICS</span>
+                    <h2>Crop, State, Trend &amp; Seasonal Analysis</h2>
+                    <p>
+                        Interactive visual exploration across Indian agricultural production records.
+                    </p>
+                </div>
+
+                <span class="heading-icon">📊</span>
+
+            </div>
+
+            <div class="analytics-grid">
+
+                <div class="card chart-card">
+                    <div class="chart-title">
+                        <h3>Crop Comparison (Top Crops by Average Yield)</h3>
+                        <p>Mean yield (tonnes/hectare) among the highest-volume weight-measured crops.</p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="cropComparisonChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card chart-card">
+                    <div class="chart-title">
+                        <h3>State Comparison (Top Producing States)</h3>
+                        <p>Cumulative recorded production in million tonnes across Tonnes-measured crops.</p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="stateComparisonChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card chart-card">
+                    <div class="chart-title">
+                        <h3>Historical Production Trends (1997–2020)</h3>
+                        <p>Annual total production (million tonnes) across dataset years.</p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="productionTrendChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card chart-card">
+                    <div class="chart-title">
+                        <h3>Seasonal Analysis</h3>
+                        <p>Average yield (tonnes/hectare) and observation count by cropping season.</p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="seasonAnalysisChart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="card chart-card">
+                <div class="chart-title-row">
+                    <div class="chart-title">
+                        <h3>Per-Crop Model Benchmark Lookup</h3>
+                        <p>Inspect real test-set MAE, RMSE, and R² scores across algorithms for any selected crop.</p>
+                    </div>
+                    <div class="filter-inline">
+                        <label for="cropMetricFilter" class="sr-only">Filter crop benchmark</label>
+                        <select id="cropMetricFilter">
+                            <option value="Rice">Loading crops...</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="cropBenchmarkTable" class="metric-table">
+                    <p class="chart-note">Select a crop to view per-model evaluation metrics.</p>
+                </div>
+            </div>
+
+            <p class="chart-note" id="analyticsNote">Loading agricultural analytics...</p>
 
         </section>
 
@@ -299,7 +432,9 @@
                     </p>
                 </div>
 
-                <span class="heading-icon">📈</span>
+                <a href="/actual-vs-predicted" class="welcome-btn secondary-btn">
+                    View Actual vs Predicted →
+                </a>
 
             </div>
 
@@ -357,7 +492,7 @@
 
                         <p>
                             Identifies the input features that contribute
-                            most to the trained model.
+                            most to the trained XGBoost model.
                         </p>
 
                     </div>
@@ -373,7 +508,7 @@
 
                     <div class="chart-title">
 
-                        <h3>Individual Prediction Explanation</h3>
+                        <h3>Individual Prediction Explanation (SHAP)</h3>
 
                         <p>
                             Shows how individual features contribute
@@ -387,7 +522,7 @@
                     </div>
 
                     <div id="explanationText" class="explanation-text">
-                        Generate a prediction to view its explanation.
+                        Generate a prediction to view its SHAP explanation.
                     </div>
 
                 </div>
@@ -407,8 +542,8 @@
                 <h2>Technology for Sustainable Agriculture</h2>
 
                 <p>
-                    HarvestIQ uses agricultural data and machine learning
-                    to support informed crop planning and smarter resource use.
+                    HarvestIQ uses agricultural data, machine learning, and computer vision
+                    to support informed crop planning, early disease awareness, and smarter resource use.
                 </p>
             </div>
 
