@@ -968,7 +968,192 @@ footer {
     padding: 14px 16px;
     font-size: 12px;
     line-height: 1.7;
-    color: #cde2d4;
+}
+
+/* FIELD-LEVEL FINANCIAL PLANNING */
+
+.field-year-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.field-year-toolbar label {
+    color: #c5dacc;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.field-year-toolbar select {
+    min-width: 150px;
+    padding: 10px 12px;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.clear-fields-btn, .remove-field-btn {
+    color: #ffd0d0;
+    background: rgba(255,114,114,.08);
+    border: 1px solid rgba(255,114,114,.25);
+    border-radius: 8px;
+    padding: 9px 12px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.clear-fields-btn {
+    margin-left: auto;
+}
+
+.clear-fields-btn:hover, .remove-field-btn:hover {
+    background: rgba(255,114,114,.17);
+}
+
+.field-finance-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 16px;
+}
+
+.field-finance-stats .stat-card h2 {
+    font-size: clamp(18px, 2vw, 26px);
+}
+
+.field-table-card {
+    padding: 18px;
+}
+
+.field-table-wrap {
+    overflow-x: auto;
+}
+
+.field-records-table {
+    width: 100%;
+    min-width: 1120px;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+
+.field-records-table th, .field-records-table td {
+    text-align: left;
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.field-records-table th {
+    color: #93b7a0;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+}
+
+.field-records-table td {
+    color: #d3e6d9;
+}
+
+.field-records-table .empty-fields {
+    color: var(--muted);
+    text-align: center;
+    padding: 28px 12px;
+}
+
+.field-records-table .profit-value {
+    color: var(--green-light);
+    font-weight: 800;
+}
+
+.field-records-table .loss-value {
+    color: #ff9292;
+    font-weight: 800;
+}
+
+.field-disclaimer {
+    margin-bottom: 0;
+}
+
+/* LOCAL AGRICULTURE PHOTOGRAPHY */
+
+.farm-gallery {
+    margin: 35px 0;
+}
+
+.farm-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.farm-photo {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: var(--panel);
+}
+
+.farm-photo img {
+    display: block;
+    width: 100%;
+    height: 190px;
+    object-fit: cover;
+    transition: transform .35s ease;
+}
+
+.farm-photo:hover img {
+    transform: scale(1.035);
+}
+
+.farm-photo figcaption {
+    padding: 13px 15px;
+    color: #c5dacc;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.photo-credit {
+    margin-top: 9px;
+    color: var(--muted);
+    font-size: 10px;
+    text-align: right;
+}
+
+.photo-credit a {
+    color: var(--green-light);
+}
+
+@media(max-width:900px) {
+    .farm-gallery-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .field-finance-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media(max-width:600px) {
+    .field-year-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .field-year-toolbar select {
+        flex: 1;
+    }
+
+    .clear-fields-btn {
+        margin-left: 0;
+    }
+
+    .field-finance-stats, .farm-gallery-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .farm-photo img {
+        height: 220px;
+    }
 }
 
 @media(max-width:1050px) {
@@ -1027,5 +1212,89 @@ footer {
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     border: 0;
+}
+
+/* FARMER AND BROKER CALCULATORS */
+
+.finance-mode-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 16px;
+}
+
+.finance-mode-tab {
+    padding: 11px 16px;
+    color: #c5dacc;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.finance-mode-tab.active {
+    color: #062b1b;
+    background: var(--green-light);
+    border-color: var(--green-light);
+}
+
+.finance-mode-panel[hidden] {
+    display: none;
+}
+
+.broker-panel {
+    grid-column: 1 / -1;
+}
+
+.broker-panel h3 {
+    margin: 12px 0 6px;
+}
+
+.broker-intro, .input-help, .formula-help {
+    color: #9bb9a5;
+    font-size: 11px;
+    line-height: 1.65;
+}
+
+.input-help {
+    display: block;
+    margin-top: 6px;
+}
+
+.formula-help {
+    margin-top: 13px;
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: rgba(25,195,125,.05);
+}
+
+.broker-result {
+    margin-top: 18px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: rgba(25,195,125,.06);
+}
+
+.broker-result p {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 8px 0;
+    color: #c5dacc;
+    font-size: 12px;
+}
+
+.broker-result strong {
+    color: var(--green-light);
+}
+
+.broker-result small {
+    display: block;
+    margin-top: 8px;
+    color: var(--muted);
 }
 

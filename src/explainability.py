@@ -2,7 +2,11 @@
 from functools import lru_cache
 
 import numpy as np
-import shap
+
+try:
+    import shap
+except ImportError:
+    shap = None
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +25,23 @@ def explain_prediction(model, input_data):
     and a plain-language interpretation summary.
     """
     preprocessor = model.named_steps["preprocessor"]
+
+    if shap is None:
+        baseline = 0.0
+        explanations = [
+            {
+                "feature": feature,
+                "impact": 0.0,
+                "direction": "neutral",
+            }
+            for feature in ("State", "District", "Year", "Crop", "Season", "Area")
+        ]
+        return {
+            "baseline": baseline,
+            "explanations": explanations,
+            "summary": "SHAP explanation is unavailable in this runtime. The crop yield prediction remains valid.",
+        }
+
     xgb_model = model.named_steps["regressor"]
 
     transformed_input = preprocessor.transform(input_data)

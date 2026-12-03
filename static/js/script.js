@@ -68,6 +68,153 @@ if (typeof Chart !== "undefined") {
 
 const chartGridColor = "rgba(158,207,175,0.09)";
 
+function createChart(canvas, config) {
+    if (typeof Chart === "undefined" || !canvas) return null;
+
+    try {
+        return new Chart(canvas, config);
+    } catch (error) {
+        console.warn("Chart rendering is unavailable:", error);
+        return null;
+    }
+}
+
+function setText(id, text) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = text;
+}
+
+const FIELD_RECORDS_KEY = "harvestiq.fieldRecords.v2";
+const inrFormatter = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0
+});
+
+function readFieldRecords() {
+    const stored = localStorage.getItem(FIELD_RECORDS_KEY);
+    if (!stored) return [];
+
+    const records = JSON.parse(stored);
+    if (!Array.isArray(records)) {
+        throw new Error("Saved field records are not in a valid format.");
+    }
+    return records;
+}
+
+function renderFieldRecords(selectedYear) {
+    const body = document.getElementById("fieldRecordsBody");
+    const yearFilter = document.getElementById("fieldYearFilter");
+    const activityFilter = document.getElementById("fieldActivityFilter");
+    if (!body || !yearFilter || !activityFilter) return;
+
+    let records;
+    try {
+        records = readFieldRecords();
+    } catch (error) {
+        setText("errorMessage", `Unable to load saved field records: ${error.message}`);
+        return;
+    }
+
+    const years = [...new Set(records.map(record => String(record.year)))].sort((a, b) => Number(b) - Number(a));
+    const previousYear = selectedYear || yearFilter.value;
+    yearFilter.replaceChildren(new Option("All years", "all"));
+    years.forEach(year => yearFilter.add(new Option(year, year)));
+    yearFilter.value = years.includes(previousYear) || previousYear === "all"
+        ? previousYear
+        : (years[0] || "all");
+
+    const visibleRecords = yearFilter.value === "all"
+        ? records
+        : records.filter(record => String(record.year) === yearFilter.value);
+    const activityRecords = activityFilter.value === "all"
+        ? visibleRecords
+        : visibleRecords.filter(record => record.recordType === activityFilter.value);
+    const revenue = activityRecords.reduce((sum, record) => sum + Number(record.revenue || 0), 0);
+    const costs = activityRecords.reduce((sum, record) => sum + Number(record.costs || 0), 0);
+    const net = revenue - costs;
+
+    setText("annualRevenue", inrFormatter.format(revenue));
+    setText("annualCosts", inrFormatter.format(costs));
+    setText("annualNet", inrFormatter.format(net));
+    setText(
+        "annualNetLabel",
+        activityRecords.length
+            ? `${net >= 0 ? "Estimated profit" : "Estimated loss"} · ${yearFilter.value === "all" ? "all years" : `year ${yearFilter.value}`}`
+            : "No field calculations yet"
+    );
+    const recordLabel = activityFilter.value === "farmer"
+        ? "farmer fields"
+        : activityFilter.value === "broker"
+            ? "broker trades"
+            : "field / trade records";
+    setText("annualRecordCount", `${activityRecords.length} ${recordLabel}`);
+
+    body.replaceChildren();
+    if (!activityRecords.length) {
+        const row = body.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 10;
+        cell.className = "empty-fields";
+        cell.textContent = "No saved records for this selection. Calculate a field estimate or broker trade to add one.";
+        return;
+    }
+
+    activityRecords
+        .slice()
+        .sort((a, b) => Number(b.year) - Number(a.year) || a.recordName.localeCompare(b.recordName))
+        .forEach(record => {
+            const row = body.insertRow();
+            const values = [
+                record.recordName,
+                record.recordType === "broker" ? "Broker trade" : "Farmer field",
+                record.year,
+                record.recordType === "broker" ? record.crop : `${record.crop} / ${record.season}`,
+                record.recordType === "broker"
+                    ? "—"
+                    : `${Number(record.area).toLocaleString("en-IN")} ${record.areaUnit}`,
+                `${Number(record.saleQuantity).toLocaleString("en-IN")} ${record.saleUnit}`,
+                inrFormatter.format(record.revenue),
+                inrFormatter.format(record.costs),
+                inrFormatter.format(record.profit)
+            ];
+            values.forEach((value, index) => {
+                const cell = row.insertCell();
+                cell.textContent = value;
+                if (index === 8) {
+                    cell.className = Number(record.profit) >= 0 ? "profit-value" : "loss-value";
+                }
+            });
+
+            const actionCell = row.insertCell();
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "remove-field-btn";
+            removeButton.dataset.recordId = record.id;
+            removeButton.textContent = "Remove";
+            removeButton.setAttribute("aria-label", `Remove ${record.recordName} ${record.year} record`);
+            actionCell.appendChild(removeButton);
+        });
+}
+
+function saveFieldRecord(record) {
+    const records = readFieldRecords();
+    const matchingIndex = records.findIndex(item =>
+        item.recordType === record.recordType
+        && item.recordName.toLowerCase() === record.recordName.toLowerCase()
+        && String(item.year) === String(record.year)
+        && item.crop === record.crop
+        && item.season === record.season
+    );
+    if (matchingIndex >= 0) {
+        record.id = records[matchingIndex].id;
+        records[matchingIndex] = record;
+    } else {
+        records.push(record);
+    }
+    localStorage.setItem(FIELD_RECORDS_KEY, JSON.stringify(records));
+}
+
 // ==========================================
 // HELPER FUNCTIONS
 // ==========================================
@@ -106,6 +253,7 @@ async function loadOptions() {
 
         populateSelect("state", data.states, "Select state");
         populateSelect("crop", data.crops, "Select crop");
+        populateSelect("brokerCrop", data.crops, "Select crop");
         populateSelect("season", data.seasons, "Select season");
 
         // Populate crop benchmark dropdown
@@ -133,8 +281,10 @@ async function loadOptions() {
 
         years.sort((a, b) => Number(a.value) - Number(b.value));
         populateSelect("year", years, "Select agricultural year", "value", "label");
+        populateSelect("brokerYear", years, "Select agricultural year", "value", "label");
     } catch (error) {
-        document.getElementById("errorMessage").textContent = error.message;
+        const errorElement = document.getElementById("errorMessage");
+        if (errorElement) errorElement.textContent = error.message;
     }
 }
 
@@ -174,29 +324,18 @@ async function loadDistricts(state) {
 async function loadStatistics() {
     try {
         const data = await fetchJson(API.statistics);
-
-        document.getElementById("statRecords").textContent =
-            Number(data.records).toLocaleString("en-IN");
-
-        document.getElementById("statYearRange").textContent =
-            `${data.first_year} – ${data.last_year} observations`;
-
-        document.getElementById("statStates").textContent =
-            `${data.states} / ${data.districts}`;
-
-        document.getElementById("statDistricts").textContent =
-            `${data.states} states · ${data.districts} districts`;
-
-        document.getElementById("statCrops").textContent = data.crops;
+        setText("statRecords", Number(data.records).toLocaleString("en-IN"));
+        setText("statYearRange", `${data.first_year} – ${data.last_year} observations`);
+        setText("statStates", `${data.states} / ${data.districts}`);
+        setText("statDistricts", `${data.states} states · ${data.districts} districts`);
+        setText("statCrops", data.crops);
 
         const prodBillions = Number(data.total_production_tonnes) / 1e9;
-        document.getElementById("statProduction").textContent =
+        setText("statProduction",
             prodBillions >= 1
                 ? `${prodBillions.toFixed(2)}B t`
-                : `${(Number(data.total_production_tonnes) / 1e6).toFixed(1)}M t`;
-
-        document.getElementById("statAvgYield").textContent =
-            `${Number(data.avg_yield_tonnes_per_ha).toFixed(2)} t/ha`;
+                : `${(Number(data.total_production_tonnes) / 1e6).toFixed(1)}M t`);
+        setText("statAvgYield", `${Number(data.avg_yield_tonnes_per_ha).toFixed(2)} t/ha`);
 
         const insightsList = document.getElementById("insightsList");
         if (insightsList && Array.isArray(data.insights)) {
@@ -242,7 +381,7 @@ function renderCropComparisonChart(items) {
     if (!canvas || !items.length) return;
     if (cropComparisonChart) cropComparisonChart.destroy();
 
-    cropComparisonChart = new Chart(canvas, {
+    cropComparisonChart = createChart(canvas, {
         type: "bar",
         data: {
             labels: items.map(i => i.crop),
@@ -278,7 +417,7 @@ function renderStateComparisonChart(items) {
     if (!canvas || !items.length) return;
     if (stateComparisonChart) stateComparisonChart.destroy();
 
-    stateComparisonChart = new Chart(canvas, {
+    stateComparisonChart = createChart(canvas, {
         type: "bar",
         data: {
             labels: items.map(i => i.state),
@@ -314,7 +453,7 @@ function renderProductionTrendChart(items) {
     if (!canvas || !items.length) return;
     if (productionTrendChart) productionTrendChart.destroy();
 
-    productionTrendChart = new Chart(canvas, {
+    productionTrendChart = createChart(canvas, {
         type: "line",
         data: {
             labels: items.map(i => i.year),
@@ -349,7 +488,7 @@ function renderSeasonAnalysisChart(items) {
     if (!canvas || !items.length) return;
     if (seasonAnalysisChart) seasonAnalysisChart.destroy();
 
-    seasonAnalysisChart = new Chart(canvas, {
+    seasonAnalysisChart = createChart(canvas, {
         type: "bar",
         data: {
             labels: items.map(i => i.season),
@@ -421,7 +560,7 @@ async function loadImportance() {
 
         if (importanceChart) importanceChart.destroy();
 
-        importanceChart = new Chart(canvas, {
+        importanceChart = createChart(canvas, {
             type: "bar",
             data: {
                 labels: data.map(item => item.feature),
@@ -506,7 +645,7 @@ function renderPredictionComparison(comparison, unit) {
     wrap.hidden = false;
     if (predictionComparisonChart) predictionComparisonChart.destroy();
 
-    predictionComparisonChart = new Chart(canvas, {
+    predictionComparisonChart = createChart(canvas, {
         type: "bar",
         data: {
             labels,
@@ -553,7 +692,7 @@ function showExplanation(data, baseline, summary) {
         (a, b) => Math.abs(Number(b.impact)) - Math.abs(Number(a.impact))
     );
 
-    explanationChart = new Chart(canvas, {
+    explanationChart = createChart(canvas, {
         type: "bar",
         data: {
             labels: sortedData.map(item => item.feature),
@@ -668,7 +807,7 @@ async function loadModelComparison() {
 
         if (modelComparisonChart) modelComparisonChart.destroy();
 
-        modelComparisonChart = new Chart(canvas, {
+        modelComparisonChart = createChart(canvas, {
             type: "bar",
             data: {
                 labels: data.map(item => item.Model),
@@ -825,10 +964,13 @@ function renderMetricTable(canvasId, columns, data) {
 // EVENT LISTENERS
 // ==========================================
 
-document.getElementById("state").addEventListener("change", function () {
-    document.getElementById("errorMessage").textContent = "";
-    loadDistricts(this.value);
-});
+const stateSelect = document.getElementById("state");
+if (stateSelect) {
+    stateSelect.addEventListener("change", function () {
+        setText("errorMessage", "");
+        loadDistricts(this.value);
+    });
+}
 
 const cropFilterSelect = document.getElementById("cropMetricFilter");
 if (cropFilterSelect) {
@@ -837,33 +979,155 @@ if (cropFilterSelect) {
     });
 }
 
-document.getElementById("predictionForm").addEventListener("submit", async function (event) {
+function updateSellingPriceUnits() {
+    const cropSelect = document.getElementById("crop");
+    const select = document.getElementById("saleUnit");
+    if (!cropSelect || !select) return;
+    const crop = cropSelect.value.trim().toLowerCase();
+    const choices = crop === "coconut"
+        ? [["nut", "Nut", 1], ["100_nuts", "100 nuts", 0.01], ["1000_nuts", "1,000 nuts", 0.001]]
+        : ["cotton(lint)", "jute", "mesta"].includes(crop)
+            ? [["bale", "Bale", 1]]
+            : [["quintal", "Quintal (100 kg)", 10], ["kg", "Kilogram (kg)", 1000], ["tonne", "Tonne", 1]];
+    const previousValue = select.value;
+    select.replaceChildren(...choices.map(([value, label, factor]) => {
+        const option = new Option(label, value);
+        option.dataset.factor = String(factor);
+        return option;
+    }));
+    select.value = choices.some(([value]) => value === previousValue) ? previousValue : choices[0][0];
+    updateSellingPriceLabel();
+}
+
+function updateSellingPriceLabel() {
+    const select = document.getElementById("saleUnit");
+    setText("priceUnitLabel", select.selectedOptions[0]?.textContent || "selected unit");
+}
+
+function updateBrokerUnits() {
+    const brokerCrop = document.getElementById("brokerCrop");
+    const select = document.getElementById("brokerQuantityUnit");
+    if (!brokerCrop || !select) return;
+    const crop = brokerCrop.value.trim().toLowerCase();
+    const choices = crop === "coconut"
+        ? [["nut", "Nut"], ["100_nuts", "100 nuts"], ["1000_nuts", "1,000 nuts"]]
+        : ["cotton(lint)", "jute", "mesta"].includes(crop)
+            ? [["bale", "Bale"]]
+            : [["quintal", "Quintal (100 kg)"], ["kg", "Kilogram (kg)"], ["tonne", "Tonne"]];
+    const previousValue = select.value;
+    select.replaceChildren(...choices.map(([value, label]) => new Option(label, value)));
+    select.value = choices.some(([value]) => value === previousValue) ? previousValue : choices[0][0];
+    updateBrokerPriceLabels();
+}
+
+function updateBrokerPriceLabels() {
+    const unit = document.getElementById("brokerQuantityUnit").selectedOptions[0].textContent;
+    document.getElementById("brokerBuyPrice").previousElementSibling.textContent = `Buying price (₹ / ${unit})`;
+    document.getElementById("brokerSellPrice").previousElementSibling.textContent = `Selling price (₹ / ${unit})`;
+}
+
+function setFinanceMode(mode) {
+    const isBroker = mode === "broker";
+    document.querySelectorAll(".finance-mode-tab").forEach(button => {
+        const active = button.dataset.financeMode === mode;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+    });
+    document.getElementById("farmerPredictionPanel").hidden = isBroker;
+    document.getElementById("farmerResultPanel").hidden = isBroker;
+    document.getElementById("brokerPanel").hidden = !isBroker;
+}
+
+document.querySelectorAll(".finance-mode-tab").forEach(button => {
+    button.addEventListener("click", () => setFinanceMode(button.dataset.financeMode));
+});
+const cropSelectForUnits = document.getElementById("crop");
+if (cropSelectForUnits) cropSelectForUnits.addEventListener("change", updateSellingPriceUnits);
+const saleUnitSelect = document.getElementById("saleUnit");
+if (saleUnitSelect) saleUnitSelect.addEventListener("change", updateSellingPriceLabel);
+const brokerCropSelect = document.getElementById("brokerCrop");
+if (brokerCropSelect) brokerCropSelect.addEventListener("change", updateBrokerUnits);
+const brokerQuantityUnit = document.getElementById("brokerQuantityUnit");
+if (brokerQuantityUnit) brokerQuantityUnit.addEventListener("change", updateBrokerPriceLabels);
+const areaUnitSelect = document.getElementById("areaUnit");
+if (areaUnitSelect) areaUnitSelect.addEventListener("change", function () {
+    setText("areaLabel", `Field size (${this.value})`);
+});
+const fieldYearFilter = document.getElementById("fieldYearFilter");
+if (fieldYearFilter) fieldYearFilter.addEventListener("change", function () {
+    renderFieldRecords(this.value);
+});
+const fieldActivityFilter = document.getElementById("fieldActivityFilter");
+if (fieldActivityFilter) fieldActivityFilter.addEventListener("change", function () {
+    renderFieldRecords();
+});
+const fieldRecordsBody = document.getElementById("fieldRecordsBody");
+if (fieldRecordsBody) fieldRecordsBody.addEventListener("click", function (event) {
+    const button = event.target.closest(".remove-field-btn");
+    if (!button) return;
+
+    try {
+        const remaining = readFieldRecords().filter(record => record.id !== button.dataset.recordId);
+        localStorage.setItem(FIELD_RECORDS_KEY, JSON.stringify(remaining));
+        renderFieldRecords();
+    } catch (error) {
+        setText("errorMessage", `Unable to remove the field record: ${error.message}`);
+    }
+});
+const clearFieldRecords = document.getElementById("clearFieldRecords");
+if (clearFieldRecords) clearFieldRecords.addEventListener("click", function () {
+    if (!confirm("Clear all field profit/loss records saved in this browser?")) return;
+    try {
+        localStorage.removeItem(FIELD_RECORDS_KEY);
+        renderFieldRecords("all");
+    } catch (error) {
+        setText("errorMessage", `Unable to clear saved field records: ${error.message}`);
+    }
+});
+
+const predictionForm = document.getElementById("predictionForm");
+if (predictionForm) predictionForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
     const button = document.getElementById("predictButton");
     const error = document.getElementById("errorMessage");
 
+    const fieldName = document.getElementById("fieldName").value.trim();
+    const enteredArea = Number(document.getElementById("area").value);
+    const areaUnit = document.getElementById("areaUnit").value;
     const input = {
         State: document.getElementById("state").value,
         District: document.getElementById("district").value,
         Crop: document.getElementById("crop").value,
         Year: Number(document.getElementById("year").value),
         Season: document.getElementById("season").value,
-        Area: Number(document.getElementById("area").value)
+        Area: enteredArea * (areaUnit === "acres" ? 0.40468564224 : 1)
     };
+    const sellingPrice = Number(document.getElementById("sellingPrice").value);
+    const fieldCosts = Number(document.getElementById("seasonCostTotal").value);
+    const saleUnitSelect = document.getElementById("saleUnit");
+    const saleUnit = saleUnitSelect.value;
+    const saleUnitFactor = Number(saleUnitSelect.selectedOptions[0]?.dataset.factor);
 
     error.textContent = "";
 
     if (
+        !fieldName ||
         !input.State ||
         !input.District ||
         !input.Crop ||
         !input.Year ||
         !input.Season ||
         !Number.isFinite(input.Area) ||
-        input.Area <= 0
+        input.Area <= 0 ||
+        !Number.isFinite(sellingPrice) ||
+        sellingPrice < 0 ||
+        !Number.isFinite(fieldCosts) ||
+        fieldCosts < 0 ||
+        !Number.isFinite(saleUnitFactor) ||
+        saleUnitFactor <= 0
     ) {
-        error.textContent = "Please complete all fields with valid values.";
+        error.textContent = "Enter the field details, market price, and total field costs. Cost must be the whole-season total, not a per-area rate.";
         return;
     }
 
@@ -877,17 +1141,61 @@ document.getElementById("predictionForm").addEventListener("submit", async funct
             body: JSON.stringify(input)
         });
 
-        document.getElementById("yieldResult").textContent =
-            Number(result.prediction).toLocaleString("en-IN");
-        document.getElementById("yieldUnit").textContent = result.unit;
+        const prediction = Number(result.prediction);
+        const estimatedProduction = Number(result.estimated_production);
 
-        document.getElementById("estimatedProduction").textContent =
-            `Estimated total production: ${Number(result.estimated_production).toLocaleString("en-IN")} ${result.production_unit}`;
+        if (!Number.isFinite(prediction) || !Number.isFinite(estimatedProduction)) {
+            throw new Error("The server returned an invalid prediction result.");
+        }
 
-        document.getElementById("recommendation").textContent = result.recommendation;
-        document.getElementById("predictionWarning").textContent = result.warning;
-        document.getElementById("modelNote").textContent =
-            `✦ Generated using ${result.algorithm}`;
+        setText("yieldResult", prediction.toLocaleString("en-IN"));
+        setText("yieldUnit", result.unit || "tonnes/hectare");
+        setText(
+            "estimatedProduction",
+            `Estimated total production: ${estimatedProduction.toLocaleString("en-IN")} ${result.production_unit || "tonnes"}`
+        );
+        setText("recommendation", result.recommendation || "Consider local conditions before making agricultural decisions.");
+        setText("predictionWarning", result.warning || "");
+        setText("modelNote", `✦ Generated using ${result.algorithm || "XGBoost Regressor"}`);
+
+        const saleQuantity = estimatedProduction * saleUnitFactor;
+        const revenue = saleQuantity * sellingPrice;
+        const costs = fieldCosts;
+        const fieldRecord = {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+            recordType: "farmer",
+            recordName: fieldName,
+            state: input.State,
+            district: input.District,
+            crop: input.Crop,
+            year: input.Year,
+            season: input.Season,
+            area: enteredArea,
+            areaUnit,
+            areaHectares: input.Area,
+            yield: prediction,
+            yieldUnit: result.unit || "tonnes/hectare",
+            production: estimatedProduction,
+            productionUnit: result.production_unit || "tonnes",
+            saleQuantity,
+            saleUnit,
+            sellingPrice,
+            fieldCosts,
+            revenue,
+            costs,
+            profit: revenue - costs
+        };
+        try {
+            saveFieldRecord(fieldRecord);
+            document.getElementById("fieldActivityFilter").value = "farmer";
+            renderFieldRecords(String(input.Year));
+            setText(
+                "recommendation",
+                `For ${fieldName}: estimated harvest ${saleQuantity.toLocaleString("en-IN")} ${saleUnitSelect.selectedOptions[0].textContent}, revenue ${inrFormatter.format(revenue)}, total field costs ${inrFormatter.format(costs)}, net ${fieldRecord.profit >= 0 ? "profit" : "loss"} ${inrFormatter.format(Math.abs(fieldRecord.profit))}.`
+            );
+        } catch (storageError) {
+            error.textContent = `Prediction completed, but the field calculation could not be saved in this browser: ${storageError.message}`;
+        }
 
         updateStatistics(result);
         renderPredictionComparison(result.comparison, result.unit);
@@ -898,6 +1206,68 @@ document.getElementById("predictionForm").addEventListener("submit", async funct
         button.disabled = false;
         button.textContent = "✦ Generate AI Prediction";
     }
+});
+
+const brokerForm = document.getElementById("brokerForm");
+if (brokerForm) brokerForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    const error = document.getElementById("brokerErrorMessage");
+    error.textContent = "";
+
+    const recordName = document.getElementById("brokerDealName").value.trim();
+    const crop = document.getElementById("brokerCrop").value;
+    const year = Number(document.getElementById("brokerYear").value);
+    const saleUnitSelect = document.getElementById("brokerQuantityUnit");
+    const saleUnit = saleUnitSelect.value;
+    const quantity = Number(document.getElementById("brokerQuantity").value);
+    const buyPrice = Number(document.getElementById("brokerBuyPrice").value);
+    const sellPrice = Number(document.getElementById("brokerSellPrice").value);
+    const extraCosts = Number(document.getElementById("brokerExtraCosts").value);
+
+    if (
+        !recordName || !crop || !Number.isInteger(year) || year < 1997 || year > 2026
+        || !saleUnit || !Number.isFinite(quantity) || quantity <= 0
+        || !Number.isFinite(buyPrice) || buyPrice < 0
+        || !Number.isFinite(sellPrice) || sellPrice < 0
+        || !Number.isFinite(extraCosts) || extraCosts < 0
+    ) {
+        error.textContent = "Enter a deal name, crop, year, positive quantity, and valid prices and extra costs.";
+        return;
+    }
+
+    const revenue = quantity * sellPrice;
+    const costs = quantity * buyPrice + extraCosts;
+    const profit = revenue - costs;
+    const record = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        recordType: "broker",
+        recordName,
+        crop,
+        year,
+        season: "Trade",
+        saleQuantity: quantity,
+        saleUnit,
+        buyPrice,
+        sellPrice,
+        extraCosts,
+        revenue,
+        costs,
+        profit
+    };
+
+    try {
+        saveFieldRecord(record);
+        document.getElementById("fieldActivityFilter").value = "broker";
+        renderFieldRecords(String(year));
+    } catch (storageError) {
+        error.textContent = `Trade calculated, but could not be saved in this browser: ${storageError.message}`;
+        return;
+    }
+
+    document.getElementById("brokerResult").hidden = false;
+    setText("brokerRevenue", inrFormatter.format(revenue));
+    setText("brokerCosts", inrFormatter.format(costs));
+    setText("brokerNet", `${profit < 0 ? "Loss " : "Profit "}${inrFormatter.format(Math.abs(profit))}`);
 });
 
 // ==========================================
@@ -939,6 +1309,12 @@ async function initializeDashboard() {
         loadImportance(),
         loadModelComparison()
     ]);
+    renderFieldRecords();
+    updateSellingPriceUnits();
+    updateBrokerUnits();
+    updateBrokerPriceLabels();
+    const areaUnit = document.getElementById("areaUnit");
+    if (areaUnit) setText("areaLabel", `Field size (${areaUnit.value})`);
 }
 
 initializeDashboard();

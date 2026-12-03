@@ -1,8 +1,5 @@
-import io
 import json
 import unittest
-
-from PIL import Image
 
 import app as harvestiq_app
 
@@ -15,18 +12,55 @@ class TestHarvestIQRoutes(unittest.TestCase):
         harvestiq_app.app.config["TESTING"] = True
         cls.client = harvestiq_app.app.test_client()
 
-    def _make_image_bytes(self, fmt="PNG", size=(240, 240), color=(45, 130, 55)):
-        buf = io.BytesIO()
-        Image.new("RGB", size, color).save(buf, format=fmt)
-        buf.seek(0)
-        return buf
-
     def test_page_routes_return_200_html(self):
-        for path in ("/", "/disease-detection", "/actual-vs-predicted"):
+        for path in (
+            "/",
+            "/sustainable-crop-yield-prediction",
+            "/financial-records",
+            "/data-analytics",
+            "/model-performance",
+            "/explainable-ai",
+            "/actual-vs-predicted",
+        ):
             with self.subTest(path=path):
                 res = self.client.get(path)
                 self.assertEqual(res.status_code, 200)
                 self.assertIn("text/html", res.content_type)
+
+    def test_field_profit_planner_and_local_photos_are_present(self):
+        prediction_response = self.client.get("/sustainable-crop-yield-prediction")
+        prediction_html = prediction_response.get_data(as_text=True)
+        for element_id in (
+            "fieldName",
+            "sellingPrice",
+            "saleUnit",
+            "areaUnit",
+            "seasonCostTotal",
+            "brokerForm",
+            "brokerBuyPrice",
+            "brokerSellPrice",
+            "brokerExtraCosts",
+        ):
+            self.assertIn(f'id="{element_id}"', prediction_html)
+
+        records_response = self.client.get("/financial-records")
+        records_html = records_response.get_data(as_text=True)
+        for element_id in (
+            "fieldYearFilter",
+            "fieldActivityFilter",
+            "annualRevenue",
+            "annualCosts",
+            "annualNet",
+            "fieldRecordsBody",
+        ):
+            self.assertIn(f'id="{element_id}"', records_html)
+
+        for image in ("farm-fields.jpg", "farm-harvest.jpg", "crop-growth.jpg"):
+            with self.subTest(image=image):
+                image_response = self.client.get(f"/static/images/{image}")
+                self.assertEqual(image_response.status_code, 200)
+                self.assertEqual(image_response.mimetype, "image/jpeg")
+                image_response.close()
 
     def test_health_endpoint(self):
         res = self.client.get("/api/health")
@@ -143,44 +177,6 @@ class TestHarvestIQRoutes(unittest.TestCase):
         year_res = self.client.post("/api/predict", json=bad_year)
         self.assertEqual(year_res.status_code, 400)
 
-    def test_disease_predict_validation_and_inference(self):
-        # Missing file
-        res_missing = self.client.post("/api/disease-predict", data={})
-        self.assertEqual(res_missing.status_code, 400)
-        self.assertEqual(res_missing.mimetype, "application/json")
-        self.assertFalse(res_missing.get_json()["success"])
-
-        # Unsupported extension
-        res_txt = self.client.post(
-            "/api/disease-predict",
-            data={"image": (io.BytesIO(b"hello"), "leaf.txt")},
-            content_type="multipart/form-data",
-        )
-        self.assertEqual(res_txt.status_code, 400)
-        self.assertFalse(res_txt.get_json()["success"])
-
-        # Corrupted PNG bytes
-        res_bad_png = self.client.post(
-            "/api/disease-predict",
-            data={"image": (io.BytesIO(b"not-a-real-png"), "corrupt.png")},
-            content_type="multipart/form-data",
-        )
-        self.assertEqual(res_bad_png.status_code, 400)
-        self.assertFalse(res_bad_png.get_json()["success"])
-
-        # Valid PNG image
-        img_buf = self._make_image_bytes(fmt="PNG")
-        res_ok = self.client.post(
-            "/api/disease-predict",
-            data={"image": (img_buf, "test_leaf.png")},
-            content_type="multipart/form-data",
-        )
-        self.assertEqual(res_ok.status_code, 200)
-        data = res_ok.get_json()
-        self.assertTrue(data["success"])
-        self.assertEqual(len(data["top_predictions"]), 3)
-        self.assertIn("prevention", data["disease_info"])
-        self.assertIn("treatment", data["disease_info"])
 
     def test_unknown_api_route_returns_json_404(self):
         res = self.client.get("/api/does-not-exist")
@@ -189,6 +185,16 @@ class TestHarvestIQRoutes(unittest.TestCase):
         data = json.loads(res.data.decode("utf-8"))
         self.assertFalse(data["success"])
         self.assertIn("error", data)
+
+    def test_disease_feature_is_not_exposed(self):
+        page_res = self.client.get("/disease-detection")
+        self.assertEqual(page_res.status_code, 404)
+
+        species_res = self.client.get("/api/disease-species")
+        self.assertEqual(species_res.status_code, 404)
+
+        predict_res = self.client.post("/api/disease-predict", data={})
+        self.assertEqual(predict_res.status_code, 404)
 
 
 if __name__ == "__main__":

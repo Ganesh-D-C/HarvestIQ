@@ -1,4 +1,5 @@
-﻿import logging
+﻿import gc
+import logging
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -8,11 +9,9 @@ import pandas as pd
 from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
-from src.disease_predict import predict_disease
 from src.explainability import explain_prediction
 from src.predict import load_model, predict_yield
 from src.preprocessing import (
-    ALLOWED_IMAGE_EXTENSIONS,
     load_and_validate_crop_dataset,
 )
 
@@ -23,8 +22,6 @@ logging.basicConfig(
 logger = logging.getLogger("harvestiq")
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB max upload
-
 BASE_DIR = Path(__file__).resolve().parent
 
 DATA_FILE = BASE_DIR / "data" / "processed" / "cleaned_kaggle_crop_data.csv"
@@ -35,23 +32,16 @@ ACTUAL_PREDICTED_FILE = BASE_DIR / "models" / "actual_vs_predicted.csv"
 
 FEATURES = ["State", "District", "Year", "Crop", "Season", "Area"]
 
-# Load and validate the agricultural dataset once at startup
-df = load_and_validate_crop_dataset(DATA_FILE)
-VALID_STATES = set(df["State"].dropna().unique())
-VALID_CROPS = set(df["Crop"].dropna().unique())
-VALID_SEASONS = set(df["Season"].dropna().unique())
-DISTRICTS_BY_STATE = {
-    state: sorted(group["District"].dropna().unique().tolist())
-    for state, group in df.groupby("State")
-}
 
-
-@lru_cache(maxsize=1)
-def _compute_statistics_summary() -> dict:
+def _build_statistics_summary(dataset: pd.DataFrame) -> dict:
     """Compute real dataset summary statistics and data-driven insights."""
-    tonnes_df = df[df["Production Units"] == "Tonnes"] if "Production Units" in df.columns else df
+    tonnes_df = (
+        dataset[dataset["Production Units"] == "Tonnes"]
+        if "Production Units" in dataset.columns
+        else dataset
+    )
 
-    total_area_ha = float(df["Area"].sum())
+    total_area_ha = float(dataset["Area"].sum())
     avg_yield_tonnes = float(tonnes_df["Yield"].mean()) if not tonnes_df.empty else 0.0
     total_production_tonnes = (
         float(tonnes_df["Production"].dropna().sum())
@@ -61,44 +51,44 @@ def _compute_statistics_summary() -> dict:
 
     top_state = "N/A"
     if not tonnes_df.empty and "Production" in tonnes_df.columns:
-        state_prod = tonnes_df.groupby("State")["Production"].sum()
+        state_prod = tonnes_df.groupby("State", observed=True)["Production"].sum()
         if not state_prod.empty:
             top_state = str(state_prod.idxmax())
 
     top_crop = "N/A"
-    crop_counts = df["Crop"].value_counts()
+    crop_counts = dataset["Crop"].value_counts()
     if not crop_counts.empty:
         top_crop = str(crop_counts.index[0])
 
     top_season = "N/A"
     top_season_pct = 0.0
-    season_counts = df["Season"].value_counts()
+    season_counts = dataset["Season"].value_counts()
     if not season_counts.empty:
         top_season = str(season_counts.index[0])
-        top_season_pct = round(float(season_counts.iloc[0]) / len(df) * 100.0, 1)
+        top_season_pct = round(float(season_counts.iloc[0]) / len(dataset) * 100.0, 1)
 
     insights = [
         (
             f"{top_season} is the largest recorded cropping season, accounting for "
-            f"{top_season_pct}% of all {len(df):,} agricultural observations."
+            f"{top_season_pct}% of all {len(dataset):,} agricultural observations."
         ),
         (
             f"For weight-based crops (Tonnes), {top_state} leads cumulative recorded production, "
             f"with an overall dataset average yield of {avg_yield_tonnes:.2f} tonnes/hectare."
         ),
         (
-            f"Coverage spans {df['State'].nunique()} states/UTs, {df['District'].nunique()} districts, "
-            f"and {df['Crop'].nunique()} crop categories from {int(df['Year'].min())} to {int(df['Year'].max())}."
+            f"Coverage spans {dataset['State'].nunique()} states/UTs, {dataset['District'].nunique()} districts, "
+            f"and {dataset['Crop'].nunique()} crop categories from {int(dataset['Year'].min())} to {int(dataset['Year'].max())}."
         ),
     ]
 
     return {
-        "records": int(len(df)),
-        "states": int(df["State"].nunique()),
-        "districts": int(df["District"].nunique()),
-        "crops": int(df["Crop"].nunique()),
-        "first_year": int(df["Year"].min()),
-        "last_year": int(df["Year"].max()),
+        "records": int(len(dataset)),
+        "states": int(dataset["State"].nunique()),
+        "districts": int(dataset["District"].nunique()),
+        "crops": int(dataset["Crop"].nunique()),
+        "first_year": int(dataset["Year"].min()),
+        "last_year": int(dataset["Year"].max()),
         "total_area_ha": round(total_area_ha, 2),
         "total_production_tonnes": round(total_production_tonnes, 2),
         "avg_yield_tonnes_per_ha": round(avg_yield_tonnes, 4),
@@ -108,16 +98,14 @@ def _compute_statistics_summary() -> dict:
     }
 
 
-@lru_cache(maxsize=1)
-def _compute_analytics_overview() -> dict:
+def _build_analytics_overview(dataset: pd.DataFrame) -> dict:
     """Precompute real analytics breakdowns for charts without fabricating figures."""
-    has_units = "Production Units" in df.columns
-    has_prod = "Production" in df.columns
-    tonnes_df = df[df["Production Units"] == "Tonnes"] if has_units else df
+    has_units = "Production Units" in dataset.columns
+    has_prod = "Production" in dataset.columns
+    tonnes_df = dataset[dataset["Production Units"] == "Tonnes"] if has_units else dataset
 
-    # 1. Crop comparison (top 12 Tonnes crops by record volume for apples-to-apples yield comparison)
     crop_agg = (
-        tonnes_df.groupby("Crop", as_index=False)
+        tonnes_df.groupby("Crop", as_index=False, observed=True)
         .agg(
             records=("Yield", "count"),
             avg_yield=("Yield", "mean"),
@@ -129,7 +117,7 @@ def _compute_analytics_overview() -> dict:
     )
     crop_comparison = [
         {
-            "crop": row["Crop"],
+            "crop": str(row["Crop"]),
             "records": int(row["records"]),
             "avg_yield": round(float(row["avg_yield"]), 3),
             "total_production": round(float(row["total_production"]), 2),
@@ -138,9 +126,8 @@ def _compute_analytics_overview() -> dict:
         for _, row in crop_agg.iterrows()
     ]
 
-    # 2. State comparison (top 12 states by total production in Tonnes)
     state_agg = (
-        tonnes_df.groupby("State", as_index=False)
+        tonnes_df.groupby("State", as_index=False, observed=True)
         .agg(
             records=("Yield", "count"),
             avg_yield=("Yield", "mean"),
@@ -152,7 +139,7 @@ def _compute_analytics_overview() -> dict:
     )
     state_comparison = [
         {
-            "state": row["State"],
+            "state": str(row["State"]),
             "records": int(row["records"]),
             "avg_yield": round(float(row["avg_yield"]), 3),
             "total_production": round(float(row["total_production"]), 2),
@@ -160,9 +147,8 @@ def _compute_analytics_overview() -> dict:
         for _, row in state_agg.iterrows()
     ]
 
-    # 3. Yearly production trends (1997-2020)
     trend_agg = (
-        tonnes_df.groupby("Year", as_index=False)
+        tonnes_df.groupby("Year", as_index=False, observed=True)
         .agg(
             records=("Yield", "count"),
             avg_yield=("Yield", "mean"),
@@ -182,9 +168,8 @@ def _compute_analytics_overview() -> dict:
         for _, row in trend_agg.iterrows()
     ]
 
-    # 4. Seasonal analysis
     season_agg = (
-        tonnes_df.groupby("Season", as_index=False)
+        tonnes_df.groupby("Season", as_index=False, observed=True)
         .agg(
             records=("Yield", "count"),
             avg_yield=("Yield", "mean"),
@@ -195,7 +180,7 @@ def _compute_analytics_overview() -> dict:
     )
     seasonal_analysis = [
         {
-            "season": row["Season"],
+            "season": str(row["Season"]),
             "records": int(row["records"]),
             "avg_yield": round(float(row["avg_yield"]), 3),
             "total_area": round(float(row["total_area"]), 2),
@@ -213,6 +198,52 @@ def _compute_analytics_overview() -> dict:
     }
 
 
+# Load dataset once at startup, precompute compact summaries/lookups, and release RAM
+_startup_df = load_and_validate_crop_dataset(DATA_FILE, optimize_memory=True)
+DATASET_RECORD_COUNT = int(len(_startup_df))
+VALID_STATES = {str(s) for s in _startup_df["State"].dropna().unique()}
+VALID_CROPS = {str(c) for c in _startup_df["Crop"].dropna().unique()}
+VALID_SEASONS = {str(s) for s in _startup_df["Season"].dropna().unique()}
+DISTRICTS_BY_STATE = {
+    str(state): sorted(str(d) for d in group["District"].dropna().unique().tolist())
+    for state, group in _startup_df.groupby("State", observed=True)
+}
+_years_df = (
+    _startup_df[["Year", "Year_Label"]]
+    .drop_duplicates()
+    .sort_values("Year")
+)
+YEAR_OPTIONS = [
+    {"value": int(row["Year"]), "label": str(row["Year_Label"])}
+    for _, row in _years_df.iterrows()
+]
+STATISTICS_SUMMARY = _build_statistics_summary(_startup_df)
+ANALYTICS_OVERVIEW = _build_analytics_overview(_startup_df)
+CROP_AVG_YIELD = {
+    str(crop): round(float(val), 4)
+    for crop, val in _startup_df.groupby("Crop", observed=True)["Yield"].mean().items()
+    if np.isfinite(val)
+}
+STATE_CROP_AVG_YIELD = {
+    (str(state), str(crop)): round(float(val), 4)
+    for (state, crop), val in _startup_df.groupby(["State", "Crop"], observed=True)["Yield"].mean().items()
+    if np.isfinite(val)
+}
+del _years_df
+del _startup_df
+gc.collect()
+
+
+@lru_cache(maxsize=1)
+def _compute_statistics_summary() -> dict:
+    return STATISTICS_SUMMARY
+
+
+@lru_cache(maxsize=1)
+def _compute_analytics_overview() -> dict:
+    return ANALYTICS_OVERVIEW
+
+
 # ==========================================
 # JSON ERROR HANDLERS (NEVER HTML ON /api/*)
 # ==========================================
@@ -223,9 +254,9 @@ def handle_file_too_large(_error):
     if request.path.startswith("/api/"):
         return jsonify({
             "success": False,
-            "error": "Uploaded file exceeds the 10 MB maximum size limit.",
+            "error": "Uploaded file exceeds the 16 MB maximum size limit.",
         }), 413
-    return "Uploaded file is too large (max 10 MB).", 413
+    return "Uploaded file is too large (max 16 MB).", 413
 
 
 @app.errorhandler(HTTPException)
@@ -259,9 +290,29 @@ def home():
     return render_template("index.html")
 
 
-@app.route("/disease-detection")
-def disease_detection_page():
-    return render_template("disease_detection.html")
+@app.route("/sustainable-crop-yield-prediction")
+def crop_yield_prediction_page():
+    return render_template("crop_yield_prediction.html")
+
+
+@app.route("/financial-records")
+def financial_records_page():
+    return render_template("financial_records.html")
+
+
+@app.route("/data-analytics")
+def data_analytics_page():
+    return render_template("data_analytics.html")
+
+
+@app.route("/model-performance")
+def model_performance_page():
+    return render_template("model_performance.html")
+
+
+@app.route("/explainable-ai")
+def explainable_ai_page():
+    return render_template("explainable_ai.html")
 
 
 @app.route("/actual-vs-predicted")
@@ -278,30 +329,19 @@ def actual_vs_predicted_page():
 def health():
     return jsonify({
         "status": "success",
-        "message": "HarvestIQ XGBoost & MobileNetV2 backend is running",
+        "message": "HarvestIQ XGBoost backend is running",
         "model": "XGBoost Regressor",
-        "records": int(len(df)),
+        "records": DATASET_RECORD_COUNT,
     })
 
 
 @app.route("/api/options")
 def get_options():
-    years_df = (
-        df[["Year", "Year_Label"]]
-        .drop_duplicates()
-        .sort_values("Year")
-    )
-
-    years = [
-        {"value": int(row["Year"]), "label": str(row["Year_Label"])}
-        for _, row in years_df.iterrows()
-    ]
-
     return jsonify({
         "states": sorted(VALID_STATES),
         "crops": sorted(VALID_CROPS),
         "seasons": sorted(VALID_SEASONS),
-        "years": years,
+        "years": YEAR_OPTIONS,
     })
 
 
@@ -398,15 +438,9 @@ def predict():
             input_data=input_data,
         )
 
-        # Historical comparison metrics for this crop & state from the dataset
-        crop_slice = df[df["Crop"] == crop]
-        state_crop_slice = crop_slice[crop_slice["State"] == state]
-        crop_avg_yield = round(float(crop_slice["Yield"].mean()), 4) if not crop_slice.empty else None
-        state_crop_avg_yield = (
-            round(float(state_crop_slice["Yield"].mean()), 4)
-            if not state_crop_slice.empty
-            else None
-        )
+        # Historical comparison metrics for this crop & state from precomputed lookups
+        crop_avg_yield = CROP_AVG_YIELD.get(crop)
+        state_crop_avg_yield = STATE_CROP_AVG_YIELD.get((state, crop))
 
         return jsonify({
             "prediction": result["prediction"],
@@ -562,42 +596,6 @@ def get_actual_vs_predicted():
             .to_dict(orient="records")
         ),
     })
-
-
-@app.route("/api/disease-predict", methods=["POST"])
-def disease_predict_api():
-    if "image" not in request.files:
-        return jsonify({"success": False, "error": "No image uploaded."}), 400
-
-    uploaded = request.files["image"]
-
-    if not uploaded or not uploaded.filename:
-        return jsonify({"success": False, "error": "No image selected."}), 400
-
-    if Path(uploaded.filename).suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS:
-        return jsonify({
-            "success": False,
-            "error": "Unsupported file format. Please upload a JPG, JPEG, or PNG image.",
-        }), 400
-
-    # Check empty payload before decoding
-    uploaded.stream.seek(0, os.SEEK_END)
-    file_size = uploaded.stream.tell()
-    uploaded.stream.seek(0)
-    if file_size == 0:
-        return jsonify({
-            "success": False,
-            "error": "Uploaded image file is empty.",
-        }), 400
-
-    result = predict_disease(uploaded.stream)
-
-    if not result["success"]:
-        error_type = result.get("error_type", "prediction_error")
-        status_code = 400 if error_type == "validation_error" else 503 if error_type in {"model_error", "memory_error"} else 500
-        return jsonify(result), status_code
-
-    return jsonify(result)
 
 
 if __name__ == "__main__":

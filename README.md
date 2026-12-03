@@ -1,6 +1,6 @@
 # HarvestIQ – Intelligent AI-Powered Agriculture Decision Support System
 
-HarvestIQ is a full-stack machine learning, deep learning, and explainable AI web application built with **Python**, **Flask**, **XGBoost**, **Scikit-learn**, **SHAP**, **TensorFlow/Keras (MobileNetV2)**, and **Chart.js**.
+HarvestIQ is a full-stack machine learning and explainable AI web application built with **Python**, **Flask**, **XGBoost**, **Scikit-learn**, **SHAP**, and **Chart.js**.
 
 ---
 
@@ -12,13 +12,12 @@ HarvestIQ is a full-stack machine learning, deep learning, and explainable AI we
 2. **Crop Yield & Production Prediction**
    - Dependent State → District selection, Crop, Season, Agricultural Year, and Cultivated Area (hectares).
    - Predicts yield (`tonnes/hectare`, `bales/hectare`, or `nuts/hectare`) using the trained **XGBoost Regressor** (`models/crop_yield_model_kaggle.pkl`) plus estimated total production and comparison against historical crop/state averages.
+   - Named field estimates convert modelled tonnes into a selected market unit (quintal/kg/tonne) before applying the entered price; land area can be acres or hectares, and costs are entered once as the total for that field and season.
+   - Broker trade calculations use quantity × buy/sell prices plus total transport/handling costs. Farmer and broker records are summarized by agricultural year and stored in the browser.
 3. **Explainable AI (SHAP)**
    - Global feature importance chart and per-prediction **SHAP TreeExplainer** breakdown showing positive and negative drivers.
 4. **Agricultural Data Analytics & Model Evaluation**
    - Interactive Chart.js visualizations for Crop Comparison, State Comparison, Historical Production Trends (`1997–2020`), Seasonal Analysis, Multi-Model Benchmark (`Random Forest`, `XGBoost`, `Decision Tree`, `Gradient Boosting`, `Linear Regression`), Per-Crop Benchmark lookup, and Actual vs Predicted Explorer (`/actual-vs-predicted`).
-5. **Plant Leaf Disease Detection**
-   - Upload or drag-and-drop JPG/JPEG/PNG leaf images (`/disease-detection`).
-   - Uses the trained **MobileNetV2** classifier (`models/disease_weighted/plantdoc_mobilenetv2.keras`, 27 PlantDoc categories) to return top-3 predictions, confidence scores, symptoms, possible causes, prevention, treatment recommendations, and an agricultural expert warning.
 
 ---
 
@@ -38,28 +37,21 @@ HarvestIQ/
 │   ├── preprocessing.py
 │   ├── predict.py
 │   ├── explainability.py
-│   ├── disease_predict.py
-│   ├── disease_guide.py
 │   ├── clean_kaggle_data.py
 │   ├── train_kaggle_model.py
-│   ├── model_comparison.py
-│   └── train_disease_model_weighted.py
+│   └── model_comparison.py
 ├── models/
 │   ├── crop_yield_model_kaggle.pkl
 │   ├── kaggle_feature_importance.csv
 │   ├── model_comparison.csv
 │   ├── crop_model_comparison.csv
-│   ├── actual_vs_predicted.csv
-│   └── disease_weighted/
-│       ├── plantdoc_mobilenetv2.keras
-│       └── class_names.json
+│   └── actual_vs_predicted.csv
 ├── data/
 │   ├── raw/
 │   └── processed/
 │       └── cleaned_kaggle_crop_data.csv
 ├── templates/
 │   ├── index.html
-│   ├── disease_detection.html
 │   └── actual_vs_predicted.html
 ├── static/
 │   ├── css/
@@ -113,7 +105,6 @@ python app.py
 Open your browser and view the dashboard:
 
 - Main Dashboard: `http://127.0.0.1:5000/`
-- Plant Disease Detection: `http://127.0.0.1:5000/disease-detection`
 - Actual vs Predicted Analysis: `http://127.0.0.1:5000/actual-vs-predicted`
 
 ---
@@ -133,7 +124,7 @@ python -m unittest discover -s tests -v
 HarvestIQ includes `Procfile`, `.python-version`, `render.yaml`, and `requirements.txt` preconfigured for CPU-only inference on Render:
 
 1. Push the `HarvestIQ` repository to GitHub.
-   - Make sure the trained models (`models/crop_yield_model_kaggle.pkl`, `models/disease_weighted/plantdoc_mobilenetv2.keras`, `models/disease_weighted/class_names.json`) and processed dataset (`data/processed/cleaned_kaggle_crop_data.csv`) are included (or stored via Git LFS if needed).
+   - Make sure the trained model (`models/crop_yield_model_kaggle.pkl`) and processed dataset (`data/processed/cleaned_kaggle_crop_data.csv`) are included (or stored via Git LFS if needed).
 2. In Render, click **New + → Web Service** (or **Blueprint** using `render.yaml`) and connect your repository.
 3. Verify the service settings:
    - **Runtime**: Python (`3.12.8` via `.python-version`)
@@ -144,11 +135,10 @@ HarvestIQ includes `Procfile`, `.python-version`, `render.yaml`, and `requiremen
    - `CUDA_VISIBLE_DEVICES=-1`
    - `TF_NUM_INTEROP_THREADS=1`
    - `TF_NUM_INTRAOP_THREADS=2`
-5. Deploy! Using `--workers 1 --threads 2` ensures the TensorFlow MobileNetV2 model, XGBoost model, and dataset load once in memory on CPU without exceeding single-worker RAM limits.
+5. Deploy! Using `--workers 1 --threads 2` ensures the XGBoost model and dataset load once in memory on CPU without exceeding single-worker RAM limits.
 
 ---
 
 ## Important Model Disclaimers
 
 - **Crop Yield Model**: Trained on `1997–2015` data and evaluated on `2016–2019` records (`MAE: 23.69`, `RMSE: 397.32`, `R²: 0.8284` pooled across crops; see crop-wise metrics in `models/kaggle_crop_performance.csv`). Predictions for `2020–2026` are experimental extrapolations.
-- **Plant Disease Model**: MobileNetV2 trained on 27 PlantDoc categories (`~50.81%` test accuracy across 246 test images). Results are experimental decision-support aids and must be verified with an agricultural specialist before applying treatments.
