@@ -1,144 +1,33 @@
-# HarvestIQ – Intelligent AI-Powered Agriculture Decision Support System
+# HarvestIQ - Java Spring Boot Edition
 
-HarvestIQ is a full-stack machine learning and explainable AI web application built with **Python**, **Flask**, **XGBoost**, **Scikit-learn**, **SHAP**, and **Chart.js**.
+HarvestIQ uses Java 17, Spring Boot, Thymeleaf, CSV data, and ONNX Runtime. The Java project includes the dashboard, crop prediction interface, financial calculators, agricultural analytics, and model evaluation pages.
 
----
-
-## Features
-
-1. **Main Dashboard & Agricultural Insights**
-   - Live dataset KPIs: total records (`345,374`), crop categories (`56`), states (`36`) and districts (`728`), cumulative production, and average yield across `1997–2020`.
-   - Data-driven agricultural highlights computed directly from the cleaned dataset.
-2. **Crop Yield & Production Prediction**
-   - Dependent State → District selection, Crop, Season, Agricultural Year, and Cultivated Area (hectares).
-   - Predicts yield (`tonnes/hectare`, `bales/hectare`, or `nuts/hectare`) using the trained **XGBoost Regressor** (`models/crop_yield_model_kaggle.pkl`) plus estimated total production and comparison against historical crop/state averages.
-   - Named field estimates convert modelled tonnes into a selected market unit (quintal/kg/tonne) before applying the entered price; land area can be acres or hectares, and costs are entered once as the total for that field and season.
-   - Broker trade calculations use quantity × buy/sell prices plus total transport/handling costs. Farmer and broker records are summarized by agricultural year and stored in the browser.
-3. **Explainable AI (SHAP)**
-   - Global feature importance chart and per-prediction **SHAP TreeExplainer** breakdown showing positive and negative drivers.
-4. **Agricultural Data Analytics & Model Evaluation**
-   - Interactive Chart.js visualizations for Crop Comparison, State Comparison, Historical Production Trends (`1997–2020`), Seasonal Analysis, Multi-Model Benchmark (`Random Forest`, `XGBoost`, `Decision Tree`, `Gradient Boosting`, `Linear Regression`), Per-Crop Benchmark lookup, and Actual vs Predicted Explorer (`/actual-vs-predicted`).
-
----
-
-## Project Structure
-
-```text
-HarvestIQ/
-├── app.py
-├── requirements.txt
-├── Procfile
-├── render.yaml
-├── .python-version
-├── README.md
-├── .gitignore
-├── src/
-│   ├── __init__.py
-│   ├── preprocessing.py
-│   ├── predict.py
-│   ├── explainability.py
-│   ├── clean_kaggle_data.py
-│   ├── train_kaggle_model.py
-│   └── model_comparison.py
-├── models/
-│   ├── crop_yield_model_kaggle.pkl
-│   ├── kaggle_feature_importance.csv
-│   ├── model_comparison.csv
-│   ├── crop_model_comparison.csv
-│   └── actual_vs_predicted.csv
-├── data/
-│   ├── raw/
-│   └── processed/
-│       └── cleaned_kaggle_crop_data.csv
-├── templates/
-│   ├── index.html
-│   └── actual_vs_predicted.html
-├── static/
-│   ├── css/
-│   └── js/
-└── tests/
-    ├── __init__.py
-    ├── test_routes.py
-    └── test_predictions.py
-```
-
----
-
-## Running Locally on Windows (VS Code & PowerShell)
-
-### Step 1:
-Open the `HarvestIQ` folder (`C:\HarvestIQ`) in Visual Studio Code, then open a new **PowerShell** terminal (`Ctrl + ~`).
-
-### Step 2:
-Create a virtual environment (skip this step if `.venv` already exists in your folder):
+## Run locally
 
 ```powershell
-python -m venv .venv
+mvn spring-boot:run
 ```
 
-> **Note for fresh setups:** Python `3.11` or `3.12` is recommended when creating a brand-new virtual environment so `pip` can install stable TensorFlow wheels cleanly. If your existing `C:\HarvestIQ\.venv` is already set up, you can activate it directly in Step 3.
+Open `http://localhost:8080`.
 
-### Step 3:
-Activate the environment:
+For a packaged JAR:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+mvn clean package
+java -jar target\harvestiq-1.0.0.jar
 ```
 
-*(If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once and retry.)*
+## Model and feature status
 
-### Step 4:
-Install requirements (skip if already installed in your existing `.venv`):
+The Java service loads the packaged crop-yield ONNX model and its feature metadata:
 
-```powershell
-python -m pip install -r requirements.txt
-```
+- `models/crop_yield_model_kaggle.onnx`
+- `models/crop_yield_model_metadata.json`
 
-### Step 5:
-Run the Flask application:
+Inference runs without Python, but it has not passed parity validation: a packaged holdout sample predicts `1.1329` in the reference CSV while the Java ONNX path produces `0.7400`. Prediction responses disclose this and should be treated as experimental until preprocessing/model parity is resolved. Individual SHAP contributions are not present in the ONNX export; the app only exposes the packaged global feature-importance data.
 
-```powershell
-python app.py
-```
+Disease model files are present as Keras archives, but no Java-loadable disease model, inference endpoint, or image-upload page is currently integrated. Disease predictions are therefore not available.
 
-### Step 6:
-Open your browser and view the dashboard:
+## Deployment
 
-- Main Dashboard: `http://127.0.0.1:5000/`
-- Actual vs Predicted Analysis: `http://127.0.0.1:5000/actual-vs-predicted`
-
----
-
-## Running Automated Tests
-
-With the virtual environment activated:
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
----
-
-## Deploying to Render
-
-HarvestIQ includes `Procfile`, `.python-version`, `render.yaml`, and `requirements.txt` preconfigured for CPU-only inference on Render:
-
-1. Push the `HarvestIQ` repository to GitHub.
-   - Make sure the trained model (`models/crop_yield_model_kaggle.pkl`) and processed dataset (`data/processed/cleaned_kaggle_crop_data.csv`) are included (or stored via Git LFS if needed).
-2. In Render, click **New + → Web Service** (or **Blueprint** using `render.yaml`) and connect your repository.
-3. Verify the service settings:
-   - **Runtime**: Python (`3.12.8` via `.python-version`)
-   - **Build Command**: `pip install --upgrade pip && pip install -r requirements.txt`
-   - **Start Command**: `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120`
-4. Set environment variables (already defined in `render.yaml`):
-   - `TF_CPP_MIN_LOG_LEVEL=2`
-   - `CUDA_VISIBLE_DEVICES=-1`
-   - `TF_NUM_INTEROP_THREADS=1`
-   - `TF_NUM_INTRAOP_THREADS=2`
-5. Deploy! Using `--workers 1 --threads 2` ensures the XGBoost model and dataset load once in memory on CPU without exceeding single-worker RAM limits.
-
----
-
-## Important Model Disclaimers
-
-- **Crop Yield Model**: Trained on `1997–2015` data and evaluated on `2016–2019` records (`MAE: 23.69`, `RMSE: 397.32`, `R²: 0.8284` pooled across crops; see crop-wise metrics in `models/kaggle_crop_performance.csv`). Predictions for `2020–2026` are experimental extrapolations.
+The included Dockerfile builds and runs the Spring Boot JAR. Set `PORT` to the deployment platform port if required. The Python reference directory supplied for migration (`C:\HarvestIQ`) was not available during this work; the Java project artifacts were used as the available reference.

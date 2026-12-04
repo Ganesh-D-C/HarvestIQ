@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HarvestIQ | Actual vs Predicted</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<div class="app">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">🌱</div>
+            <div>
+                <h2>HARVESTIQ</h2>
+                <small>AGRICULTURE INTELLIGENCE</small>
+            </div>
+        </div>
+
+        <p class="menu-title">MAIN MENU</p>
+
+        <nav>
+            <a href="/" class="nav-item"><span>◈</span> Dashboard</a>
+            <a href="/sustainable-crop-yield-prediction" class="nav-item"><span>✦</span> Crop Yield Prediction</a>
+            <a href="/data-analytics" class="nav-item"><span>📊</span> Data Analytics</a>
+            <a href="/model-performance" class="nav-item"><span>▤</span> Model Performance</a>
+            <a href="/explainable-ai" class="nav-item"><span>🧠</span> Explainable AI</a>
+            <a href="/actual-vs-predicted" class="nav-item active"><span>🎯</span> Actual vs Predicted</a>
+            <a href="/financial-records" class="nav-item"><span>₹</span> Records &amp; Profitability</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="eco-card">
+                <span>🌍</span>
+                <h3>Smarter Agriculture</h3>
+                <p>Transforming agricultural data into intelligent farming decisions.</p>
+            </div>
+            <small>HARVESTIQ • VERSION 2.0</small>
+        </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <main class="main">
+        <button class="mobile-menu" id="menuToggle" type="button" aria-label="Toggle navigation">☰</button>
+
+        <header class="topbar">
+            <div>
+                <p class="breadcrumb">HARVESTIQ / EVALUATION / ACTUAL VS PREDICTED</p>
+                <h1>Actual vs Predicted Yield Analysis</h1>
+            </div>
+            <div class="profile">
+                <span>🎯</span>
+                <div>
+                    <b>Test Evaluation</b>
+                    <small>2016–2019 Holdout Set</small>
+                </div>
+            </div>
+        </header>
+
+        <section class="card" style="margin-bottom: 24px;">
+            <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+                <div class="field">
+                    <label for="avpCrop">Filter by Crop</label>
+                    <select id="avpCrop"><option value="">All Crops</option></select>
+                </div>
+                <div class="field">
+                    <label for="avpState">Filter by State</label>
+                    <select id="avpState"><option value="">All States</option></select>
+                </div>
+                <div class="field">
+                    <label for="avpYear">Filter by Year</label>
+                    <select id="avpYear"><option value="">All Years</option></select>
+                </div>
+            </div>
+            <div style="display:flex; gap:12px; margin-top:16px;">
+                <button type="button" id="applyAvpBtn" class="predict-btn" style="margin-top:0; max-width:220px;">Apply Filters</button>
+                <button type="button" id="resetAvpBtn" class="welcome-btn secondary-btn" style="margin-top:0; border:1px solid rgba(121,239,182,.28); cursor:pointer;">Reset</button>
+            </div>
+            <p id="avpError" role="alert" style="color:#ff7272; margin-top:10px; font-size:12px;"></p>
+        </section>
+
+        <section class="stats">
+            <div class="stat-card">
+                <div class="stat-icon blue">📄</div>
+                <p>Matched Records</p>
+                <h2 id="avpRecords">--</h2>
+                <small>Holdout observations</small>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon green">📏</div>
+                <p>MAE</p>
+                <h2 id="avpMae">--</h2>
+                <small>Mean Absolute Error</small>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon orange">📉</div>
+                <p>RMSE</p>
+                <h2 id="avpRmse">--</h2>
+                <small>Root Mean Squared Error</small>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon purple">🎯</div>
+                <p>R² Score</p>
+                <h2 id="avpR2">--</h2>
+                <small>Explained variance</small>
+            </div>
+        </section>
+
+        <section class="card chart-card">
+            <div class="chart-title">
+                <h3>Actual vs Predicted Scatter Plot</h3>
+                <p>Sampled holdout points (up to 500 records per filter view). Closer alignment to diagonal indicates better accuracy.</p>
+            </div>
+            <div class="chart-container" style="height:340px;">
+                <canvas id="avpScatterChart"></canvas>
+            </div>
+        </section>
+
+        <section class="card chart-card">
+            <div class="chart-title">
+                <h3>Sample Holdout Predictions</h3>
+                <p>Packaged holdout predictions compared against recorded yields. These reference values have not been verified against the Java ONNX inference path.</p>
+            </div>
+            <div id="avpTableContainer"></div>
+        </section>
+
+        <footer>
+            © 2026 HARVESTIQ · AI-POWERED AGRICULTURAL INTELLIGENCE
+        </footer>
+    </main>
+</div>
+
+<script src="/static/js/actual_vs_predicted.js"></script>
+</body>
+</html>

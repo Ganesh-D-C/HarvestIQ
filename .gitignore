@@ -7,3 +7,6 @@ __pycache__/
 # Large image datasets
 /data/disease_images/
 /data/disease_images_clean/
+target/
+.idea/
+*.log

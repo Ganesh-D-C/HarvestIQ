@@ -1,0 +1,299 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HarvestIQ | Agriculture Intelligence</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+<div class="app">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">🌱</div>
+            <div>
+                <h2>HARVESTIQ</h2>
+                <small>AGRICULTURE INTELLIGENCE</small>
+            </div>
+        </div>
+
+        <p class="menu-title">WORKSPACE</p>
+
+        <nav>
+            <a href="#overview" class="nav-item active">◈ Dashboard</a>
+            <a href="#prediction" class="nav-item">✦ AI Prediction</a>
+            <a href="#analytics" class="nav-item">▥ Explainable AI</a>
+            <a href="#model-comparison" class="nav-item">▤ Model Comparison</a>
+            <a href="#crop-analytics" class="nav-item">🌾 Crop Analytics</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="eco-card">
+                <span>🌍</span>
+                <h3>Smarter Agriculture</h3>
+                <p>Transforming agricultural data into intelligent farming decisions.</p>
+            </div>
+            <small>HARVESTIQ • VERSION 2.0</small>
+        </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <main class="main">
+
+        <button class="mobile-menu" id="menuToggle">☰</button>
+
+        <header class="topbar">
+            <div>
+                <p class="breadcrumb">HARVESTIQ / OVERVIEW</p>
+                <h1>Farm Intelligence Dashboard</h1>
+            </div>
+
+            <div class="profile">
+                <span>🤖</span>
+                <div>
+                    <b>Agriculture AI</b>
+                    <small>Machine Learning System</small>
+                </div>
+            </div>
+        </header>
+
+        <section class="welcome" id="overview">
+            <div class="welcome-content">
+                <span class="tag">✦ INTELLIGENT CROP ANALYTICS</span>
+                <h2>Predict Better.<br>Grow Smarter.</h2>
+                <p>
+                    Harness machine learning to estimate crop yield,
+                    analyze agricultural trends and support data-driven
+                    farming decisions.
+                </p>
+                <a href="#prediction" class="welcome-btn">Explore AI Prediction →</a>
+            </div>
+            <div class="welcome-art">🌾</div>
+        </section>
+
+        <section class="stats">
+            <div class="stat-card">
+                <div class="stat-icon green">🌱</div>
+                <p>Predicted Yield</p>
+                <h2 id="statYield">--</h2>
+                <small id="statYieldUnit">Run a prediction</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon blue">📊</div>
+                <p>Dataset Records</p>
+                <h2 id="statRecords">--</h2>
+                <small>Agricultural observations</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon orange">📍</div>
+                <p>States / Regions</p>
+                <h2 id="statStates">--</h2>
+                <small>Geographical coverage</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon purple">🌾</div>
+                <p>Crop Categories</p>
+                <h2 id="statCrops">--</h2>
+                <small>Available crop types</small>
+            </div>
+        </section>
+
+        <section id="prediction">
+            <div class="section-heading">
+                <div>
+                    <span class="tag">MACHINE LEARNING</span>
+                    <h2>AI Crop Yield Prediction</h2>
+                    <p>Enter agricultural information to estimate crop yield.</p>
+                </div>
+                <span class="heading-icon">✦</span>
+            </div>
+
+            <div class="content-grid">
+
+                <div class="card">
+                    <form id="predictionForm">
+                        <div class="form-grid">
+
+                            <div class="field">
+                                <label for="state">State</label>
+                                <select id="state" required>
+                                    <option value="">Select state</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="district">District</label>
+                                <select id="district" required disabled>
+                                    <option value="">Select state first</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="crop">Crop</label>
+                                <select id="crop" required>
+                                    <option value="">Select crop</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="year">Agricultural Year</label>
+                                <select id="year" required>
+                                    <option value="">Select year</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="season">Season</label>
+                                <select id="season" required>
+                                    <option value="">Select season</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="area">Cultivated Area (hectares)</label>
+                                <input type="number" id="area"
+                                    min="0.01" step="any"
+                                    placeholder="Enter cultivated area" required>
+                            </div>
+
+                        </div>
+
+                        <button type="submit" class="predict-btn" id="predictButton">
+                            ✦ Generate AI Prediction
+                        </button>
+
+                        <p id="errorMessage" role="alert"></p>
+                    </form>
+                </div>
+
+                <div class="card prediction-card">
+                    <span class="tag">PREDICTION RESULT</span>
+                    <div class="result-icon">🌿</div>
+                    <h2>Estimated Crop Yield</h2>
+
+                    <div class="yield-number" id="yieldResult">--</div>
+                    <div class="yield-unit" id="yieldUnit">Your result will appear here</div>
+
+                    <div class="result-divider"></div>
+
+                    <h3>AI Recommendation</h3>
+                    <p id="recommendation">
+                        Submit the prediction form to receive an agricultural recommendation.
+                    </p>
+
+                    <p id="predictionWarning"></p>
+
+                    <div class="result-note" id="modelNote">
+                        Powered by machine learning
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <section id="model-comparison">
+            <div class="section-heading">
+                <div>
+                    <span class="tag">MODEL EVALUATION</span>
+                    <h2>Machine Learning Model Comparison</h2>
+                    <p>Compare the performance of five trained algorithms.</p>
+                </div>
+                <span class="heading-icon">📈</span>
+            </div>
+
+            <div class="card chart-card">
+                <div class="chart-title">
+                    <h3>Model Performance Benchmark</h3>
+                    <p>MAE and RMSE are error measures; lower values are better.</p>
+                </div>
+                <canvas id="modelComparisonChart"></canvas>
+                <p class="chart-note" id="comparisonNote">
+                    Loading model comparison...
+                </p>
+            </div>
+        </section>
+
+        <section id="crop-analytics">
+            <div class="section-heading">
+                <div>
+                    <span class="tag">CROP PERFORMANCE</span>
+                    <h2>Crop-wise Analytics</h2>
+                    <p>Explore model performance for individual crops.</p>
+                </div>
+                <span class="heading-icon">🌾</span>
+            </div>
+
+            <div class="card chart-card">
+                <div class="field crop-filter">
+                    <label for="cropAnalyticsSelect">Choose Crop</label>
+                    <select id="cropAnalyticsSelect">
+                        <option value="">Select crop</option>
+                    </select>
+                </div>
+
+                <canvas id="cropComparisonChart"></canvas>
+                <p class="chart-note" id="cropComparisonNote">
+                    Select a crop to view its model comparison.
+                </p>
+            </div>
+        </section>
+
+        <section id="analytics">
+            <div class="section-heading">
+                <div>
+                    <span class="tag">EXPLAINABLE ARTIFICIAL INTELLIGENCE</span>
+                    <h2>Understand AI Decisions</h2>
+                    <p>Explore the features influencing predictions.</p>
+                </div>
+                <span class="heading-icon">🧠</span>
+            </div>
+
+            <div class="analytics-grid">
+                <div class="card chart-card">
+                    <h3>Global Feature Importance</h3>
+                    <p class="chart-subtitle">Factors influencing model predictions</p>
+                    <canvas id="importanceChart"></canvas>
+                </div>
+
+                <div class="card chart-card">
+                    <h3>Individual Prediction Explanation</h3>
+                    <p class="chart-subtitle">SHAP feature contributions</p>
+                    <canvas id="explanationChart"></canvas>
+                    <div id="explanationText" class="explanation-text">
+                        Generate a prediction to view its explanation.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="sustainability">
+            <div class="sustain-icon">🌍</div>
+            <div>
+                <span class="tag">OUR VISION</span>
+                <h2>Technology for Sustainable Agriculture</h2>
+                <p>
+                    HarvestIQ uses agricultural data and machine learning
+                    to support informed crop planning and smarter resource use.
+                </p>
+            </div>
+        </section>
+
+        <footer>
+            © 2026 HARVESTIQ · AI-POWERED AGRICULTURAL INTELLIGENCE
+        </footer>
+
+    </main>
+</div>
+
+<script src="/static/js/script.js"></script>
+</body>
+</html>

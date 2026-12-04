@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#07130f">
+    <title>HarvestIQ | Sustainable Crop Intelligence</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <div class="brand"><div class="brand-icon">🌱</div><div><h2>HARVESTIQ</h2><small>AGRICULTURE INTELLIGENCE</small></div></div>
+        <p class="menu-title">MAIN MENU</p>
+        <nav>
+            <a href="/" class="nav-item active"><span>◈</span> Dashboard</a>
+            <a href="/sustainable-crop-yield-prediction" class="nav-item"><span>✦</span> Crop Yield Prediction</a>
+            <a href="/financial-records" class="nav-item"><span>₹</span> Records &amp; Profitability</a>
+            <a href="/data-analytics" class="nav-item"><span>📊</span> Data Analytics</a>
+            <a href="/model-performance" class="nav-item"><span>▤</span> Model Performance</a>
+            <a href="/explainable-ai" class="nav-item"><span>🧠</span> Explainable AI</a>
+            <a href="/actual-vs-predicted" class="nav-item"><span>🎯</span> Actual vs Predicted</a>
+        </nav>
+        <div class="sidebar-bottom"><div class="eco-card"><span>🌍</span><h3>Smarter Agriculture</h3><p>Data-led decisions for productive and sustainable farming.</p></div><small>HARVESTIQ • VERSION 2.0</small></div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <main class="main">
+        <button class="mobile-menu" id="menuToggle" type="button" aria-label="Toggle navigation">☰</button>
+        <header class="topbar">
+            <div><p class="breadcrumb">HARVESTIQ / OVERVIEW</p><h1>Sustainable Crop Intelligence</h1></div>
+            <div class="profile"><span>🤖</span><div><b>AI Agriculture Engine</b><small>XGBoost Regressor</small></div></div>
+        </header>
+
+        <section class="welcome" id="overview">
+            <div class="welcome-content"><span class="tag">✦ INTELLIGENT CROP ANALYTICS</span><h2>Plan Better.<br>Grow Sustainably.</h2><p>Use machine learning, historical records and transparent model insights to support smarter crop decisions.</p><div class="welcome-actions"><a href="/sustainable-crop-yield-prediction" class="welcome-btn">Open Crop Yield Prediction →</a></div></div>
+            <div class="welcome-art">🌾</div>
+        </section>
+
+        <section class="stats stats-six">
+            <div class="stat-card"><div class="stat-icon blue">📊</div><p>Total Records</p><h2 id="statRecords">--</h2><small id="statYearRange">Agricultural observations</small></div>
+            <div class="stat-card"><div class="stat-icon orange">📍</div><p>States &amp; Districts</p><h2 id="statStates">--</h2><small id="statDistricts">Geographical coverage</small></div>
+            <div class="stat-card"><div class="stat-icon purple">🌾</div><p>Total Crops</p><h2 id="statCrops">--</h2><small>Available crop types</small></div>
+            <div class="stat-card"><div class="stat-icon green">⚖️</div><p>Recorded Production</p><h2 id="statProduction">--</h2><small>Tonnes-measured crops</small></div>
+            <div class="stat-card"><div class="stat-icon blue">📈</div><p>Average Yield</p><h2 id="statAvgYield">--</h2><small>Tonnes / hectare mean</small></div>
+            <div class="stat-card"><div class="stat-icon green">♻️</div><p>Planning Approach</p><h2>AI</h2><small>Data-led &amp; explainable</small></div>
+        </section>
+
+        <section class="insights-panel card" aria-label="Agricultural Insights">
+            <div class="insights-header"><div><span class="tag">DATA-DRIVEN INSIGHTS</span><h3>Agricultural Dataset Highlights</h3></div><span class="insights-badge">1997 – 2020</span></div>
+            <ul id="insightsList" class="insights-list"><li>Loading dataset insights...</li></ul>
+        </section>
+
+        <section class="sustainability"><div class="sustain-icon">🌍</div><div><span class="tag">OUR VISION</span><h2>Sustainable Agriculture through Informed Decisions</h2><p>Combine yield estimates, regional patterns and financial records to plan production, manage resources and assess risk.</p></div></section>
+        <footer>© 2026 HARVESTIQ · AI-POWERED AGRICULTURAL INTELLIGENCE</footer>
+    </main>
+</div>
+<script src="/static/js/script.js"></script>
+</body>
+</html>

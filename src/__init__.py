@@ -1,1 +1,0 @@
-"""HarvestIQ backend source package."""

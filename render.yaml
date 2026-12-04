@@ -1,10 +1,6 @@
 services:
   - type: web
     name: harvestiq
-    runtime: python
+    runtime: docker
     plan: free
-    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
-    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.8
+    startCommand: java -jar target/harvestiq-1.0.0.jar
