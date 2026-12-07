@@ -3,4 +3,3 @@ services:
     name: harvestiq
     runtime: docker
     plan: free
-    startCommand: java -jar target/harvestiq-1.0.0.jar
