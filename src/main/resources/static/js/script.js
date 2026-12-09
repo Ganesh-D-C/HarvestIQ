@@ -1,5 +1,4 @@
 let importanceChart = null;
-let explanationChart = null;
 let modelComparisonChart = null;
 let predictionComparisonChart = null;
 let cropComparisonChart = null;
@@ -167,7 +166,6 @@ function restorePredictionResult(result) {
     setText("modelNote", `✦ Generated using ${result.algorithm || "XGBoost Regressor"}`);
     updateStatistics(result);
     renderPredictionComparison(result.comparison, result.unit);
-    showExplanation(result.explanations, result.baseline, result.explanation_summary);
 }
 
 async function restorePredictionFormState() {
@@ -839,126 +837,6 @@ function renderPredictionComparison(comparison, unit) {
 }
 
 // ==========================================
-// SHAP EXPLANATION CHART
-// ==========================================
-
-function showExplanation(data, baseline, summary) {
-    const canvas = document.getElementById("explanationChart");
-    const explanationText = document.getElementById("explanationText");
-    if (!explanationText) return;
-
-    if (explanationChart) {
-        explanationChart.destroy();
-        explanationChart = null;
-    }
-
-    if (!Array.isArray(data) || data.length === 0) {
-        explanationText.textContent = summary || "Individual feature contributions are not available for this prediction.";
-        return;
-    }
-
-    const validData = data.filter(item => Number.isFinite(Number(item.impact)));
-    const sortedData = [...validData].sort(
-        (a, b) => Math.abs(Number(b.impact)) - Math.abs(Number(a.impact))
-    );
-
-    explanationChart = createChart(canvas, {
-        type: "bar",
-        data: {
-            labels: sortedData.map(item => item.feature),
-            datasets: [{
-                label: "SHAP Contribution",
-                data: sortedData.map(item => Number(item.impact)),
-                backgroundColor: sortedData.map(item =>
-                    Number(item.impact) >= 0
-                        ? "rgba(25,195,125,0.85)"
-                        : "rgba(255,105,105,0.85)"
-                ),
-                borderColor: sortedData.map(item =>
-                    Number(item.impact) >= 0 ? "#19c37d" : "#ff7272"
-                ),
-                borderWidth: 1,
-                borderRadius: 6,
-                borderSkipped: false,
-                maxBarThickness: 25
-            }]
-        },
-        options: {
-            indexAxis: "y",
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: true,
-                    position: "bottom",
-                    labels: { color: "#c5dacc", usePointStyle: true, padding: 20 }
-                },
-                tooltip: {
-                    callbacks: {
-                        label: ctx => " Contribution: " + Number(ctx.raw).toFixed(6)
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    title: {
-                        display: true,
-                        text: "Contribution in model log-yield scale",
-                        color: "#8fae9b",
-                        padding: 12
-                    },
-                    grid: {
-                        color: ctx =>
-                            ctx.tick.value === 0 ? "rgba(121,239,182,0.55)" : chartGridColor,
-                        lineWidth: ctx => (ctx.tick.value === 0 ? 2 : 1),
-                        drawBorder: false
-                    },
-                    border: { display: false },
-                    ticks: { color: "#9bb7a5" }
-                },
-                y: {
-                    grid: { display: false },
-                    border: { display: false },
-                    ticks: { color: "#c5dacc", padding: 8 }
-                }
-            }
-        }
-    });
-
-    explanationText.replaceChildren();
-
-    const heading = document.createElement("h3");
-    heading.textContent = "Individual feature contributions";
-    explanationText.appendChild(heading);
-
-    if (summary) {
-        const summaryP = document.createElement("p");
-        summaryP.textContent = summary;
-        summaryP.style.color = "#79efb6";
-        explanationText.appendChild(summaryP);
-    }
-
-    if (baseline !== undefined) {
-        const baselineText = document.createElement("p");
-        baselineText.textContent = "Model baseline yield: " + baseline;
-        explanationText.appendChild(baselineText);
-    }
-
-    sortedData.forEach(item => {
-        const paragraph = document.createElement("p");
-        const impact = Number(item.impact);
-        const direction = impact >= 0 ? "Positive contribution" : "Negative contribution";
-        paragraph.textContent = `${item.feature}: ${impact.toFixed(6)} (${direction})`;
-        explanationText.appendChild(paragraph);
-    });
-
-    const note = document.createElement("small");
-    note.textContent =
-        "SHAP contributions are relative model contributions in log-yield scale, not direct changes in tonnes per hectare.";
-    explanationText.appendChild(note);
-}
-
-// ==========================================
 // MODEL COMPARISON CHART
 // ==========================================
 
@@ -1381,7 +1259,6 @@ if (predictionForm) predictionForm.addEventListener("submit", async function (ev
 
         updateStatistics(result);
         renderPredictionComparison(result.comparison, result.unit);
-        showExplanation(result.explanations, result.baseline, result.explanation_summary);
         try {
             savePredictionResult({
                 prediction,
@@ -1392,10 +1269,7 @@ if (predictionForm) predictionForm.addEventListener("submit", async function (ev
                 displayRecommendation,
                 warning: result.warning || "",
                 algorithm: result.algorithm || "XGBoost Regressor",
-                comparison: result.comparison,
-                explanations: result.explanations,
-                baseline: result.baseline,
-                explanation_summary: result.explanation_summary
+                comparison: result.comparison
             });
         } catch (storageError) {
             persistenceErrors.push(`Prediction screen state could not be saved in this browser: ${storageError.message}`);

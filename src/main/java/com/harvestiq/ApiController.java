@@ -69,8 +69,6 @@ public class ApiController {
             body.put("unit",unit); body.put("production_unit",productionUnit); body.put("algorithm","XGBoost Regressor");
             body.put("warning","The Java ONNX output has not been validated against the original Python model; the packaged holdout reference differs. Treat this estimate as experimental and not as an official government production figure."
                     + (year>=2020?" This year is also outside the model's 2016-2019 test period.":""));
-            body.put("explanations",List.of());
-            body.put("explanation_summary","Individual SHAP contributions are unavailable because the deployed ONNX model does not include explanation values. Global feature importance is available on the Explainable AI page.");
             body.put("comparison",Map.of("predicted_yield",predicted,"crop_avg_yield",cropAvg,"state_crop_avg_yield",stateCropAvg));
             body.put("recommendation","This is a model-based estimate. Consider local soil, weather and farming conditions before making agricultural decisions.");
             return ResponseEntity.ok(body);

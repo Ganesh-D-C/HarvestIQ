@@ -570,6 +570,10 @@ section[id] {
     align-items: stretch;
 }
 
+.explainable-ai-grid {
+    grid-template-columns: minmax(0,1fr);
+}
+
 .chart-card {
     position: relative;
     min-width: 0;

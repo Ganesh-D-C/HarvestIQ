@@ -4,6 +4,14 @@ HarvestIQ uses Java 17, Spring Boot, Thymeleaf, CSV data, and ONNX Runtime. The 
 
 ## Run locally
 
+Open the `HarvestIQ` folder (the one containing `pom.xml`) in VS Code. With the
+Extension Pack for Java installed and JDK 17 selected, choose **HarvestIQ
+(Spring Boot)** in Run and Debug and press F5. The launch configuration sets the
+project directory as the working directory so the packaged model and dataset
+are found.
+
+Alternatively, run from this directory in PowerShell:
+
 ```powershell
 mvn spring-boot:run
 ```

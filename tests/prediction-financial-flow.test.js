@@ -8,6 +8,10 @@ const script = fs.readFileSync(
     path.join(projectRoot, "src", "main", "resources", "static", "js", "script.js"),
     "utf8"
 ).replace(/\r\n/g, "\n");
+const explainablePage = fs.readFileSync(
+    path.join(projectRoot, "src", "main", "resources", "templates", "explainable_ai.html"),
+    "utf8"
+);
 
 function extract(startMarker, endMarker) {
     const start = script.indexOf(startMarker);
@@ -133,7 +137,6 @@ function createHarness(storageFails) {
             algorithm: "XGBoost",
             recommendation: "Model recommendation.",
             warning: "",
-            explanations: [],
             comparison: { predicted_yield: 1.25, crop_avg_yield: 1, state_crop_avg_yield: 1.1 }
         }),
         setText(id, value) {
@@ -152,8 +155,7 @@ function createHarness(storageFails) {
         persistPredictionFormState() {},
         savePredictionResult() {},
         updateStatistics() {},
-        renderPredictionComparison() {},
-        showExplanation() {}
+        renderPredictionComparison() {}
     };
 
     new Function(...Object.keys(dependencies), farmerHandlerSource)(...Object.values(dependencies));
@@ -171,6 +173,12 @@ function createHarness(storageFails) {
         records: () => JSON.parse(storedValues.get(recordsKey) || "[]")
     };
 }
+
+test("Explainable AI only shows global feature importance", () => {
+    assert.match(explainablePage, /Global Feature Importance/);
+    assert.doesNotMatch(explainablePage, /Individual Prediction Explanation|explanationChart|explanationText/);
+    assert.doesNotMatch(script, /\bshowExplanation\b|explanationChart/);
+});
 
 test("farmer and broker calculations save records without the records-page filter", async () => {
     const app = createHarness(false);
